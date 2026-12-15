@@ -15,7 +15,7 @@ Create a localized, annotated configuration:
 
 ```text
 pebrel config init --language system
-pebrel config init --language zh-CN
+pebrel config init --language es-ES   # por defecto en PoxiTerminal (system = es-ES)
 pebrel config init --language en-US
 ```
 

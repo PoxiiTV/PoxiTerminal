@@ -4,7 +4,7 @@
 
 <br />
 
-![Versión](https://img.shields.io/badge/versión-0.5.0-4fd1ff?style=flat-square)
+![Versión](https://img.shields.io/badge/versión-0.5.1-4fd1ff?style=flat-square)
 ![Plataforma](https://img.shields.io/badge/Windows%2010%20%7C%2011%20·%20macOS%2014+-a06bff?style=flat-square)
 ![Instalador](https://img.shields.io/badge/instalador-32%20MB-34e0a1?style=flat-square)
 ![Idioma](https://img.shields.io/badge/idioma-castellano-ffb454?style=flat-square)
@@ -40,9 +40,9 @@ Busca la última versión en **[Releases](../../releases/latest)**:
 
 | Archivo | Para qué |
 |---|---|
-| `PoxiTerminal-v0.5.0-windows-x64-setup.exe` | **Instalador.** Accesos directos, «Abrir en PoxiTerminal» en el menú contextual y actualizaciones automáticas |
-| `PoxiTerminal-v0.5.0-windows-x64.zip` | **Portable.** Descomprime y ejecuta `poxiterminal.exe` |
-| `PoxiTerminal-v0.5.0-macos-arm64.dmg` | **Mac con Apple Silicon** (M1 o posterior, macOS 14+). Abre el `.dmg` y arrastra PoxiTerminal a **Aplicaciones** |
+| `PoxiTerminal-v0.5.1-windows-x64-setup.exe` | **Instalador.** Accesos directos, «Abrir en PoxiTerminal» en el menú contextual y actualizaciones automáticas |
+| `PoxiTerminal-v0.5.1-windows-x64.zip` | **Portable.** Descomprime y ejecuta `poxiterminal.exe` |
+| `PoxiTerminal-v0.4.1-macos-arm64.dmg` | **Mac con Apple Silicon** (M1 o posterior, macOS 14+). Abre el `.dmg` y arrastra PoxiTerminal a **Aplicaciones**. De momento la versión de Mac es la 0.4.1, en [su release](../../releases/tag/v0.4.1) |
 
 > 🍎 **En Mac:** como la app aún no está firmada por Apple, macOS la bloquea la primera vez.
 > Ábrela, cierra el aviso y ve a **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente**.
@@ -180,8 +180,9 @@ Spanish (English remains available in the settings).
 - 🔄 Automatic updates from this repository's releases.
 - 🤝 Runs side by side with pebrel: separate settings, credentials and AI hooks.
 
-Download the Windows installer, the portable ZIP or the Mac `.dmg` (Apple Silicon, macOS 14+)
-from **[Releases](../../releases/latest)**. The Mac app is not signed by Apple yet: the first
+Download the Windows installer or the portable ZIP from **[Releases](../../releases/latest)**.
+The Mac `.dmg` (Apple Silicon, macOS 14+) is currently version 0.4.1, in
+[its release](../../releases/tag/v0.4.1). The Mac app is not signed by Apple yet: the first
 time, open it, close the warning and go to **System Settings → Privacy & Security → Open Anyway**.
 Build with `build.bat` on Windows (Rust, VS Build Tools and Inno Setup 6) or `./build-mac.sh`
 on a Mac (Rust and the Command Line Tools).

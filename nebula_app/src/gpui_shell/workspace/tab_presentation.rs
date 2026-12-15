@@ -93,6 +93,7 @@ impl NebulaWorkspace {
                     .running_program
                     .clone()
                     .or_else(|| view.ai_session.as_ref().map(|identity| identity.source.clone()))
+                    .or_else(|| view.sleep_closed_agent_source().map(str::to_owned))
                     .or_else(|| view.ssh_destination.as_ref().map(|_| "ssh".to_owned()));
                 (program, view.sidebar_activity())
             })

@@ -100,6 +100,12 @@ impl TerminalView {
         self.sleep.is_asleep()
     }
 
+    /// Programa de la sesión cerrada por dormir («claude»), para que la pestaña conserve su
+    /// icono aunque el proceso ya no exista.
+    pub(crate) fn sleep_closed_agent_source(&self) -> Option<&str> {
+        self.sleep.closed_agent().map(|agent| agent.source.as_str())
+    }
+
     /// Lo llama el vigilante de 1 Hz del espacio de trabajo. `visible`: la pestaña de este panel
     /// es la que se está viendo.
     pub(crate) fn sleep_tick(&mut self, enabled: bool, visible: bool, cx: &mut Context<Self>) {

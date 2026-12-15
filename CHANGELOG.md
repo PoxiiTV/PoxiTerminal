@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.1
+
+### 🇪🇸 Español
+
+**Arreglado: las sesiones de Claude cerradas tras una hora dormidas ya no parecen un fallo.** Al cerrarse para liberar memoria salía el aviso «Comando fallido (código 1)», la pestaña mostraba ⚠ en vez de 💤 y perdía el icono de Claude. Ahora conserva el icono y el 💤, sin avisos, y al entrar se reanuda la conversación como siempre.
+
+### 🇬🇧 English
+
+**Fixed: Claude sessions closed after sleeping for an hour no longer look like a failure.** When closed to free memory they showed a "Command failed (code 1)" notification, a ⚠ instead of 💤 on the tab and lost the Claude icon. The tab now keeps its icon and 💤, with no notification, and opening it resumes the conversation as before.
+
 ## 0.5.0
 
 ### 🇪🇸 Español

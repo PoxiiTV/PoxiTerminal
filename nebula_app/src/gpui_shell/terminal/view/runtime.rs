@@ -187,8 +187,13 @@ impl TerminalView {
         cx: &mut Context<Self>,
     ) {
         let choose_codex_session = self.codex_restore_target_missing(exit_code);
-        self.notify_command_done(exit_code, cx);
-        self.last_command_failed = exit_code.is_some_and(|code| code != 0);
+        // Claude cerrado a propósito por llevar mucho dormido: su código de salida (lo mata el
+        // sistema) no es un fallo ni merece aviso.
+        let slept = self.sleep_closed_agent_source().is_some();
+        if !slept {
+            self.notify_command_done(exit_code, cx);
+        }
+        self.last_command_failed = !slept && exit_code.is_some_and(|code| code != 0);
         if self.clear_foreground_agent_state(cx) {
             cx.emit(TerminalViewEvent::TitleChanged);
         }
