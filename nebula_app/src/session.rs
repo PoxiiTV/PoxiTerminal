@@ -209,12 +209,23 @@ pub struct TabSession {
     /// v4: focused leaf as a depth-first index into `layout`.
     #[serde(default)]
     pub active_pane: usize,
+    /// PoxiTerminal: «No dormir esta pestaña» (sus sesiones de IA no se duermen).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_awake: bool,
 }
 
 impl TabSession {
     /// A v3-shaped tab: one pane at `cwd`, default shell.
     pub fn single(cwd: String, custom_name: Option<String>, color: Option<Rgb>) -> Self {
-        Self { cwd, custom_name, color, launch: None, layout: None, active_pane: 0 }
+        Self {
+            cwd,
+            custom_name,
+            color,
+            launch: None,
+            layout: None,
+            active_pane: 0,
+            keep_awake: false,
+        }
     }
 }
 

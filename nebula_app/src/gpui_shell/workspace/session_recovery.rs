@@ -130,6 +130,9 @@ impl NebulaWorkspace {
             if resume_ai && let Some(agent) = agent {
                 pane.view.update(cx, |view, cx| view.restore_agent(agent.clone(), cx));
             }
+            if tab.keep_awake {
+                pane.view.update(cx, |view, cx| view.set_keep_awake(true, cx));
+            }
             panes.push(pane);
         }
         if panes.is_empty() {
@@ -216,6 +219,7 @@ impl NebulaWorkspace {
                     .unwrap_or(LaunchSession::Default)
             });
             let active_pane = tree.leaves().iter().position(|id| id == focused).unwrap_or(0);
+            let keep_awake = panes.iter().any(|pane| pane.view.read(cx).keep_awake());
             tabs.push(TabSession {
                 cwd,
                 custom_name: meta.custom_name,
@@ -223,6 +227,7 @@ impl NebulaWorkspace {
                 launch: Some(launch),
                 layout: Some(layout),
                 active_pane,
+                keep_awake,
             });
         }
         Session::new(active_out, tabs)

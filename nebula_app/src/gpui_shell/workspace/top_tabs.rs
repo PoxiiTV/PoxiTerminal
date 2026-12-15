@@ -195,6 +195,7 @@ impl NebulaWorkspace {
                     renaming,
                     pane_count,
                     asleep,
+                    keep_awake,
                 } = self.top_tab_presentation(ix, cx, dark);
                 let hover_group: SharedString = format!("top-tab-hover-{ix}").into();
                 let cross_window_drag = self.cross_window_drag_payload(ix, cx);
@@ -251,6 +252,10 @@ impl NebulaWorkspace {
                     ),
                     SidebarActivity::Idle if asleep => Some(
                         Self::asleep_glyph(symbol_family.clone(), label_px, status_color)
+                            .into_any_element(),
+                    ),
+                    SidebarActivity::Idle if keep_awake => Some(
+                        Self::keep_awake_glyph(symbol_family.clone(), label_px, status_color)
                             .into_any_element(),
                     ),
                     SidebarActivity::Idle => shell_tag.map(|tag| {

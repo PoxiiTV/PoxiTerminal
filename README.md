@@ -4,7 +4,7 @@
 
 <br />
 
-![Versión](https://img.shields.io/badge/versión-0.5.1-4fd1ff?style=flat-square)
+![Versión](https://img.shields.io/badge/versión-0.5.2-4fd1ff?style=flat-square)
 ![Plataforma](https://img.shields.io/badge/Windows%2010%20%7C%2011%20·%20macOS%2014+-a06bff?style=flat-square)
 ![Instalador](https://img.shields.io/badge/instalador-32%20MB-34e0a1?style=flat-square)
 ![Idioma](https://img.shields.io/badge/idioma-castellano-ffb454?style=flat-square)
@@ -40,8 +40,8 @@ Busca la última versión en **[Releases](../../releases/latest)**:
 
 | Archivo | Para qué |
 |---|---|
-| `PoxiTerminal-v0.5.1-windows-x64-setup.exe` | **Instalador.** Accesos directos, «Abrir en PoxiTerminal» en el menú contextual y actualizaciones automáticas |
-| `PoxiTerminal-v0.5.1-windows-x64.zip` | **Portable.** Descomprime y ejecuta `poxiterminal.exe` |
+| `PoxiTerminal-v0.5.2-windows-x64-setup.exe` | **Instalador.** Accesos directos, «Abrir en PoxiTerminal» en el menú contextual y actualizaciones automáticas |
+| `PoxiTerminal-v0.5.2-windows-x64.zip` | **Portable.** Descomprime y ejecuta `poxiterminal.exe` |
 | `PoxiTerminal-v0.4.1-macos-arm64.dmg` | **Mac con Apple Silicon** (M1 o posterior, macOS 14+). Abre el `.dmg` y arrastra PoxiTerminal a **Aplicaciones**. De momento la versión de Mac es la 0.4.1, en [su release](../../releases/tag/v0.4.1) |
 
 > 🍎 **En Mac:** como la app aún no está firmada por Apple, macOS la bloquea la primera vez.
@@ -59,7 +59,7 @@ Busca la última versión en **[Releases](../../releases/latest)**:
 | | |
 |---|---|
 | 🧠 **Centro de control de IA** | Una tarjeta por agente (Claude Code, Codex…): si trabaja o te espera, carpeta y rama, % de contexto, tokens, coste estimado e imágenes de la sesión. `Ctrl` + `Shift` + `A` |
-| 💤 **Sesiones de Claude que duermen** | Las pestañas de Claude que no estás viendo y llevan 5 min paradas se congelan y dejan de gastar RAM (~240 MB cada una); tras 1 h se cierran del todo. Al entrar en la pestaña o pulsar una tecla vuelven tal cual, o con `claude --resume` |
+| 💤 **Sesiones de Claude que duermen** | Las pestañas de Claude que no estás viendo y llevan 5 min paradas se congelan y dejan de gastar RAM (~240 MB cada una); tras 1 h se cierran del todo. Al entrar en la pestaña o pulsar una tecla vuelven tal cual, o con `claude --resume`. Clic derecho → «No dormir esta pestaña» (☕) para la que uses desde el móvil, o el **modo cafeína** junto a Ajustes para ninguna |
 | 📊 **Modelo y cuota en Claude Code** | Debajo de cada conversación: modelo, esfuerzo, ultracode y el % gastado de 5 h y semanal con el día y la hora en que se reinicia. Tu línea de estado anterior se conserva |
 | ♻️ **Sesión intacta al apagar** | Al volver a abrir PoxiTerminal (también tras apagar el PC) recuperas las pestañas, la posición de la ventana y cada conversación de Claude |
 | 🧾 **¿Qué ha tocado la IA?** | Al terminar cada turno, «Ver cambios» te enseña solo lo que la IA cambió en esa respuesta, archivo por archivo, y puedes descartar lo que no quieras |
@@ -169,7 +169,7 @@ Spanish (English remains available in the settings).
 
 - ⚡ Native GPU rendering, tabs, split panes, themes and backgrounds.
 - 🧠 AI control center: one card per agent with live state, branch, context %, tokens, estimated cost and session images.
-- 💤 Sleeping Claude sessions: background Claude tabs idle for 5 minutes are frozen and stop using RAM (~240 MB each); after 1 hour they are closed. Opening the tab or pressing a key brings them back as they were, or with `claude --resume`.
+- 💤 Sleeping Claude sessions: background Claude tabs idle for 5 minutes are frozen and stop using RAM (~240 MB each); after 1 hour they are closed. Opening the tab or pressing a key brings them back as they were, or with `claude --resume`. Right-click → "Don't put this tab to sleep" (☕) for the one you use from your phone, or turn on **caffeine mode** next to Settings.
 - 📊 Model and quota in Claude Code: model, effort, ultracode and the 5-hour and weekly usage with the day and time each one resets. Your previous status line is kept.
 - ♻️ Session kept across shutdowns: tabs, window position and every Claude conversation come back, even after turning the PC off.
 - 🧾 "What did the AI change?": per-turn diff viewer with per-file discard.

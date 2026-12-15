@@ -46,6 +46,8 @@ enum Stage {
 }
 
 pub(in crate::gpui_shell::terminal) struct SleepState {
+    /// «No dormir esta pestaña» (menú contextual): se trata como si estuviera a la vista.
+    keep_awake: bool,
     last_activity: Instant,
     next_check: Option<Instant>,
     stage: Stage,
@@ -53,7 +55,12 @@ pub(in crate::gpui_shell::terminal) struct SleepState {
 
 impl Default for SleepState {
     fn default() -> Self {
-        Self { last_activity: Instant::now(), next_check: None, stage: Stage::Awake }
+        Self {
+            keep_awake: false,
+            last_activity: Instant::now(),
+            next_check: None,
+            stage: Stage::Awake,
+        }
     }
 }
 
@@ -100,6 +107,17 @@ impl TerminalView {
         self.sleep.is_asleep()
     }
 
+    pub(crate) fn keep_awake(&self) -> bool {
+        self.sleep.keep_awake
+    }
+
+    /// «No dormir esta pestaña». Si ya dormía, despierta en el siguiente tic del vigilante.
+    pub(crate) fn set_keep_awake(&mut self, keep_awake: bool, cx: &mut Context<Self>) {
+        self.sleep.keep_awake = keep_awake;
+        cx.emit(super::TerminalViewEvent::TitleChanged);
+        cx.notify();
+    }
+
     /// Programa de la sesión cerrada por dormir («claude»), para que la pestaña conserve su
     /// icono aunque el proceso ya no exista.
     pub(crate) fn sleep_closed_agent_source(&self) -> Option<&str> {
@@ -109,8 +127,9 @@ impl TerminalView {
     /// Lo llama el vigilante de 1 Hz del espacio de trabajo. `visible`: la pestaña de este panel
     /// es la que se está viendo.
     pub(crate) fn sleep_tick(&mut self, enabled: bool, visible: bool, cx: &mut Context<Self>) {
-        if visible {
-            // Mirarla cuenta como usarla: nunca se duerme y, si lo estaba, despierta.
+        if visible || self.sleep.keep_awake {
+            // Mirarla (o tenerla marcada para no dormir) cuenta como usarla: nunca se duerme y,
+            // si lo estaba, despierta.
             self.wake_any(cx);
             return;
         }

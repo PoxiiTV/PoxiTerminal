@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.2
+
+### 🇪🇸 Español
+
+**Pestañas que no se duermen, para seguir usándolas desde el móvil.** El control remoto de Claude necesita que el proceso esté despierto: si la pestaña se duerme, el móvil deja de llegarle.
+
+- **Clic derecho en una pestaña → «No dormir esta pestaña».** Esa pestaña no se duerme nunca y lleva un ☕ en lugar del shell. Se recuerda al cerrar y abrir PoxiTerminal.
+- **Modo cafeína ☕**, junto al botón de ajustes: con un clic no se duerme ninguna pestaña; otro clic lo quita.
+- El resto sigue igual: las pestañas de Claude que no estás viendo se congelan a los 5 minutos y se cierran a la hora.
+
+### 🇬🇧 English
+
+**Tabs that never sleep, so you can keep using them from your phone.** Claude's Remote Control needs the process awake: once a tab sleeps, the phone can no longer reach it.
+
+- **Right-click a tab → "Don't put this tab to sleep".** That tab never sleeps and shows a ☕ instead of the shell. It is remembered across restarts.
+- **Caffeine mode ☕**, next to the settings button: one click and no tab sleeps; click again to turn it off.
+- Everything else stays the same: Claude tabs you are not looking at are frozen after 5 minutes and closed after an hour.
+
 ## 0.5.1
 
 ### 🇪🇸 Español

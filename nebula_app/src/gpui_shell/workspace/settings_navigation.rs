@@ -144,6 +144,7 @@ impl NebulaWorkspace {
             renaming: None,
             pane_count: 0,
             asleep: false,
+            keep_awake: false,
         }
     }
 

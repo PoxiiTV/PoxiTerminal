@@ -44,6 +44,8 @@ pub(super) struct TabPresentation {
     pub(super) pane_count: usize,
     /// Alguna IA de la pestaña está dormida (ver `terminal/view/sleep.rs`).
     pub(super) asleep: bool,
+    /// «No dormir esta pestaña».
+    pub(super) keep_awake: bool,
 }
 
 impl NebulaWorkspace {
@@ -124,16 +126,18 @@ impl NebulaWorkspace {
         // 的 shell，只贴其中一个（聚焦那个）是误导；数量胶囊「这是一组」才是
         // 此时该占这个槽位的信息。顺带把 28px 让回标题——顶栏挤到 120px 时，
         // 图标+胶囊+短标三样一起上，标题只剩两三个字符。
-        let asleep = match &self.tabs[ix] {
-            WorkspaceTab::Terminal { panes, .. } => {
-                panes.iter().any(|pane| pane.view.read(cx).is_asleep())
-            },
-            _ => false,
+        let (asleep, keep_awake) = match &self.tabs[ix] {
+            WorkspaceTab::Terminal { panes, .. } => (
+                panes.iter().any(|pane| pane.view.read(cx).is_asleep()),
+                panes.iter().any(|pane| pane.view.read(cx).keep_awake()),
+            ),
+            _ => (false, false),
         };
         let shell_tag = (is_terminal
             && activity == SidebarActivity::Idle
             && pane_count <= 1
-            && !asleep)
+            && !asleep
+            && !keep_awake)
             .then_some(meta.shell_tag.clone())
             .flatten()
             .filter(|tag| !tag.is_empty());
@@ -157,6 +161,7 @@ impl NebulaWorkspace {
             renaming,
             pane_count,
             asleep,
+            keep_awake,
         }
     }
 }

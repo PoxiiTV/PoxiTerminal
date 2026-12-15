@@ -115,7 +115,14 @@ impl NebulaWorkspace {
             .cloned();
         let copy_cwd =
             self.tabs[ix].focused_view().map(|view| copy_working_directory_item(view, cx));
+        let keep_awake = match &self.tabs[ix] {
+            WorkspaceTab::Terminal { panes, .. } => {
+                Some(panes.iter().any(|pane| pane.view.read(cx).keep_awake()))
+            },
+            _ => None,
+        };
         let workspace = cx.entity().downgrade();
+        let keep_awake_target = workspace.clone();
         let menu = PopupMenu::build(window, cx, move |mut menu, _window, _cx| {
             if let Some(view) = choose_session {
                 menu = menu.item(
@@ -136,6 +143,24 @@ impl NebulaWorkspace {
             if let Some(copy_cwd) = copy_cwd {
                 menu = menu.item(copy_cwd).separator();
             }
+            if let Some(keep_awake) = keep_awake {
+                let target = keep_awake_target.clone();
+                menu = menu
+                    .item(
+                        PopupMenuItem::new(
+                            language.pick("不让此标签休眠", "Don't put this tab to sleep"),
+                        )
+                        .checked(keep_awake)
+                        .on_click(move |_, _, cx| {
+                            if let Some(workspace) = target.upgrade() {
+                                workspace.update(cx, |workspace, cx| {
+                                    workspace.set_tab_keep_awake(ix, !keep_awake, cx);
+                                });
+                            }
+                        }),
+                    )
+                    .separator();
+            }
             Self::tab_popup_menu(
                 menu.external_link_icon(false),
                 workspace,
@@ -153,6 +178,15 @@ impl NebulaWorkspace {
             cx.notify();
         });
         self.tab_menu = Some(TabContextMenu { menu, position, ix, _subscription: subscription });
+        cx.notify();
+    }
+
+    /// «No dormir esta pestaña»: se aplica a todos sus paneles.
+    pub(super) fn set_tab_keep_awake(&mut self, ix: usize, keep_awake: bool, cx: &mut Context<Self>) {
+        let Some(WorkspaceTab::Terminal { panes, .. }) = self.tabs.get(ix) else { return };
+        for pane in panes {
+            pane.view.update(cx, |view, cx| view.set_keep_awake(keep_awake, cx));
+        }
         cx.notify();
     }
 

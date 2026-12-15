@@ -12,6 +12,8 @@ const TABS_DISCLOSURE_SLOT_W: f32 = 24.0;
 const WAITING_INPUT_GLYPH: &str = "\u{f256}";
 /// nf-md-sleep: la IA de la pestaña está dormida para no gastar memoria.
 const ASLEEP_GLYPH: &str = "\u{f04b2}";
+/// nf-md-coffee: «No dormir esta pestaña».
+const KEEP_AWAKE_GLYPH: &str = "\u{f0176}";
 
 /// 侧栏新建入口的生产命中区；鼠标测试直接复用，避免只验证一个近似按钮。
 pub(super) fn sidebar_new_tab_control(
@@ -194,12 +196,29 @@ impl NebulaWorkspace {
         size_px: f32,
         color: gpui::Hsla,
     ) -> impl IntoElement {
+        Self::status_glyph(ASLEEP_GLYPH, family, size_px, color)
+    }
+
+    pub(super) fn keep_awake_glyph(
+        family: SharedString,
+        size_px: f32,
+        color: gpui::Hsla,
+    ) -> impl IntoElement {
+        Self::status_glyph(KEEP_AWAKE_GLYPH, family, size_px, color)
+    }
+
+    fn status_glyph(
+        glyph: &'static str,
+        family: SharedString,
+        size_px: f32,
+        color: gpui::Hsla,
+    ) -> gpui::Div {
         div()
             .font_family(family)
             .text_size(px(size_px))
             .font_weight(FontWeight::NORMAL)
             .text_color(color)
-            .child(ASLEEP_GLYPH)
+            .child(glyph)
     }
 
     fn render_sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -257,6 +276,7 @@ impl NebulaWorkspace {
                     renaming,
                     pane_count,
                     asleep,
+                    keep_awake,
                 } = self.tab_presentation(ix, cx, dark);
                 let hover_group: SharedString = format!("sidebar-tab-hover-{ix}").into();
                 let has_program_glyph = program_glyph.is_some();
@@ -335,6 +355,10 @@ impl NebulaWorkspace {
                     ),
                     SidebarActivity::Idle if asleep => Some(
                         Self::asleep_glyph(symbol_family.clone(), label_px, status_color)
+                            .into_any_element(),
+                    ),
+                    SidebarActivity::Idle if keep_awake => Some(
+                        Self::keep_awake_glyph(symbol_family.clone(), label_px, status_color)
                             .into_any_element(),
                     ),
                     SidebarActivity::Idle => shell_tag.map(|tag| {
@@ -938,7 +962,32 @@ impl NebulaWorkspace {
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.toggle_settings(window, cx);
                             })),
-                    ),
+                    )
+                    .child({
+                        // Modo cafeína: ninguna sesión de IA se duerme (es el ajuste
+                        // `sleep_idle_ai` al revés, a un clic).
+                        let caffeine = !crate::gpui_shell::config::sleep_idle_ai(cx);
+                        toolbar_button(
+                            "caffeine-mode",
+                            Icon::new(Icon::empty()).path(crate::gpui_shell::assets::nav::COFFEE),
+                        )
+                        .selected(caffeine)
+                        .when(caffeine, |button| button.bg(secondary))
+                        .tooltip(if caffeine {
+                            language.pick(
+                                "咖啡因模式：开启（标签不会休眠）",
+                                "Caffeine mode: on (tabs never sleep)",
+                            )
+                        } else {
+                            language.pick(
+                                "咖啡因模式：关闭（闲置的 Claude 会休眠）",
+                                "Caffeine mode: off (idle Claude tabs sleep)",
+                            )
+                        })
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            set_caffeine(!caffeine, cx);
+                        }))
+                    }),
             )
             .child(self.render_collapsed_tab_title(cx))
             .child(
@@ -1185,4 +1234,20 @@ mod tests {
         assert_eq!(resting_activity(SidebarActivity::Idle, true, true), SidebarActivity::Idle);
         assert_eq!(resting_activity(SidebarActivity::Idle, false, false), SidebarActivity::Idle);
     }
+}
+
+/// Activa o quita el modo cafeína: guarda `sleep_idle_ai` y lo aplica ya, sin esperar a que se
+/// recargue el archivo de ajustes.
+fn set_caffeine(caffeine: bool, cx: &mut App) {
+    if let Err(error) =
+        nebula_settings::persist_keys(&[("sleep_idle_ai", u8::from(!caffeine).to_string())])
+    {
+        log::warn!("no se pudo guardar el modo cafeína: {error}");
+    }
+    if cx.has_global::<crate::gpui_shell::config::Settings>() {
+        gpui::BorrowAppContext::update_global::<crate::gpui_shell::config::Settings, _>(cx, |settings, _| {
+            settings.sleep_idle_ai = !caffeine;
+        });
+    }
+    cx.refresh_windows();
 }
