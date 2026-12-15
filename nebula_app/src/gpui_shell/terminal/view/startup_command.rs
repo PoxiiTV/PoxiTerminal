@@ -126,6 +126,9 @@ impl TerminalView {
     /// Keep a queued cold resume in the next snapshot without presenting it as
     /// a live foreground agent before the shell accepts the command.
     pub(crate) fn session_agent(&self) -> Option<crate::session::AgentSession> {
+        if let Some(agent) = self.sleep.closed_agent() {
+            return Some(agent.clone());
+        }
         if let Some(target) = &self.recovery.target {
             return Some(target.clone());
         }
@@ -305,6 +308,13 @@ impl TerminalView {
     }
 
     pub(super) fn flush_pending_shell_command(&mut self, cx: &mut Context<Self>) {
+        self.flush_pending_shell_command_with(false, cx);
+    }
+
+    /// `force`: enviar sin mirar si la pantalla parece un prompt listo. Solo para quien sabe que
+    /// el shell está esperando (p. ej. tras cerrar su programa en primer plano, cuando los restos
+    /// de la interfaz anterior en la línea del prompt engañarían a la detección).
+    pub(super) fn flush_pending_shell_command_with(&mut self, force: bool, cx: &mut Context<Self>) {
         if self.pending_shell_command.is_none()
             || self.pending_runtime_submit.is_some()
             || self.exited.is_some()
@@ -320,7 +330,7 @@ impl TerminalView {
                     &self.suggest.suggest_env,
                 )
         };
-        if !ready {
+        if !ready && !force {
             return;
         }
         let pending = self.pending_shell_command.take().expect("checked above");

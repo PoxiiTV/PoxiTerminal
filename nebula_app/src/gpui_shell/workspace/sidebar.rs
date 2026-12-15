@@ -10,6 +10,8 @@ const TABS_DISCLOSURE_SLOT_W: f32 = 24.0;
 /// `assets/fonts/MapleMonoNormal-NF-CN-Regular.ttf` 的 cmap 覆盖这个码位；换字体
 /// 前先核，否则会掉成豆腐块。
 const WAITING_INPUT_GLYPH: &str = "\u{f256}";
+/// nf-md-sleep: la IA de la pestaña está dormida para no gastar memoria.
+const ASLEEP_GLYPH: &str = "\u{f04b2}";
 
 /// 侧栏新建入口的生产命中区；鼠标测试直接复用，避免只验证一个近似按钮。
 pub(super) fn sidebar_new_tab_control(
@@ -187,6 +189,19 @@ impl NebulaWorkspace {
             .child(WAITING_INPUT_GLYPH)
     }
 
+    pub(super) fn asleep_glyph(
+        family: SharedString,
+        size_px: f32,
+        color: gpui::Hsla,
+    ) -> impl IntoElement {
+        div()
+            .font_family(family)
+            .text_size(px(size_px))
+            .font_weight(FontWeight::NORMAL)
+            .text_color(color)
+            .child(ASLEEP_GLYPH)
+    }
+
     fn render_sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let row_height = tab_scroll::tab_row_height(self.density);
         let row_pitch = self.tab_row_pitch();
@@ -241,6 +256,7 @@ impl NebulaWorkspace {
                     color: tab_color,
                     renaming,
                     pane_count,
+                    asleep,
                 } = self.tab_presentation(ix, cx, dark);
                 let hover_group: SharedString = format!("sidebar-tab-hover-{ix}").into();
                 let has_program_glyph = program_glyph.is_some();
@@ -315,6 +331,10 @@ impl NebulaWorkspace {
                         Icon::new(IconName::CircleX)
                             .xsmall()
                             .text_color(theme.danger)
+                            .into_any_element(),
+                    ),
+                    SidebarActivity::Idle if asleep => Some(
+                        Self::asleep_glyph(symbol_family.clone(), label_px, status_color)
                             .into_any_element(),
                     ),
                     SidebarActivity::Idle => shell_tag.map(|tag| {

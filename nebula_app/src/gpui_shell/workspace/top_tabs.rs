@@ -194,6 +194,7 @@ impl NebulaWorkspace {
                     color,
                     renaming,
                     pane_count,
+                    asleep,
                 } = self.top_tab_presentation(ix, cx, dark);
                 let hover_group: SharedString = format!("top-tab-hover-{ix}").into();
                 let cross_window_drag = self.cross_window_drag_payload(ix, cx);
@@ -246,6 +247,10 @@ impl NebulaWorkspace {
                         Icon::new(IconName::CircleX)
                             .xsmall()
                             .text_color(theme.danger)
+                            .into_any_element(),
+                    ),
+                    SidebarActivity::Idle if asleep => Some(
+                        Self::asleep_glyph(symbol_family.clone(), label_px, status_color)
                             .into_any_element(),
                     ),
                     SidebarActivity::Idle => shell_tag.map(|tag| {

@@ -1,4 +1,4 @@
-//! `claude-statusline` contra el binario real: sale siempre con 0, imprime la línea del módulo Pool,
+//! `claude-statusline` contra el binario real: sale siempre con 0, imprime el modelo y la cuota,
 //! guarda el payload por sesión y no deja a Claude esperando por una statusline encadenada colgada.
 
 use std::io::Write;
@@ -27,13 +27,15 @@ fn run(dir: Option<&PathBuf>, payload: &str) -> (std::process::Output, Duration)
 }
 
 #[test]
-fn prints_the_pool_line_and_stores_the_payload_per_session() {
+fn prints_model_and_quota_and_stores_the_payload_per_session() {
     let dir = scratch("line");
-    std::fs::write(dir.join("line.txt"), "Pool 18/50\n").unwrap();
-    let payload = r#"{"session_id":"s-42","rate_limits":{"five_hour":{"used_percentage":21}}}"#;
+    let payload = r#"{"session_id":"s-42","model":{"display_name":"Opus 5.5"},"rate_limits":{"five_hour":{"used_percentage":21}}}"#;
     let (output, _) = run(Some(&dir), payload);
     assert!(output.status.success());
-    assert_eq!(String::from_utf8_lossy(&output.stdout), "Pool 18/50\n");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "\x1b[1mOpus 5.5\x1b[0m \x1b[2m·\x1b[0m \x1b[2m5h\x1b[0m \x1b[32m21%\x1b[0m\n"
+    );
     assert_eq!(std::fs::read_to_string(dir.join("statusline").join("s-42.json")).unwrap(), payload);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -48,12 +50,11 @@ fn without_a_dir_it_is_a_silent_no_op() {
 #[test]
 fn a_hung_chained_statusline_cannot_hold_claude_for_long() {
     let dir = scratch("hang");
-    std::fs::write(dir.join("line.txt"), "Pool 1/2\n").unwrap();
     std::fs::write(dir.join("chain.txt"), "sleep 30").unwrap();
-    let (output, elapsed) = run(Some(&dir), r#"{"session_id":"s-1"}"#);
+    let (output, elapsed) = run(Some(&dir), r#"{"session_id":"s-1","model":{"display_name":"Opus 5.5"}}"#);
     assert!(output.status.success());
     assert!(elapsed < Duration::from_secs(8), "tardó {elapsed:?}");
     // Nuestra línea sale aunque la encadenada no responda.
-    assert_eq!(String::from_utf8_lossy(&output.stdout), "Pool 1/2\n");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "\x1b[1mOpus 5.5\x1b[0m\n");
     let _ = std::fs::remove_dir_all(&dir);
 }

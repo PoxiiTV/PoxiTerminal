@@ -1085,7 +1085,7 @@ _arguments "${_arguments_options[@]}" : \
 (init)
 _arguments "${_arguments_options[@]}" : \
 '--config-file=[Lua configuration path; otherwise use the platform user config directory]:CONFIG_FILE:_files' \
-'--language=[Comment language for the generated template]:LANGUAGE:(system zh-CN en-US)' \
+'--language=[Comment language for the generated template]:LANGUAGE:(system es-ES en-US)' \
 '--force[Back up and replace an existing configuration]' \
 '-h[Print help]' \
 '--help[Print help]' \
@@ -1174,87 +1174,6 @@ _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
 (run)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(help)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-        esac
-    ;;
-esac
-;;
-        esac
-    ;;
-esac
-;;
-(pool)
-_arguments "${_arguments_options[@]}" : \
-'-h[Print help]' \
-'--help[Print help]' \
-":: :_poxiterminal__pool_commands" \
-"*::: :->pool" \
-&& ret=0
-
-    case $state in
-    (pool)
-        words=($line[1] "${words[@]}")
-        (( CURRENT += 1 ))
-        curcontext="${curcontext%:*:*}:poxiterminal-pool-command-$line[1]:"
-        case $line[1] in
-            (setup)
-_arguments "${_arguments_options[@]}" : \
-'--server=[Dirección del servidor (https\://…; http solo en localhost)]:URL:_default' \
-'--token=[Token del dispositivo. Si se omite se lee de la entrada estándar, así no queda en el historial de la terminal]:TOKEN:_default' \
-'-h[Print help]' \
-'--help[Print help]' \
-&& ret=0
-;;
-(status)
-_arguments "${_arguments_options[@]}" : \
-'-h[Print help]' \
-'--help[Print help]' \
-&& ret=0
-;;
-(sync)
-_arguments "${_arguments_options[@]}" : \
-'-h[Print help]' \
-'--help[Print help]' \
-&& ret=0
-;;
-(off)
-_arguments "${_arguments_options[@]}" : \
-'--forget[Borra también el token guardado]' \
-'-h[Print help]' \
-'--help[Print help]' \
-&& ret=0
-;;
-(help)
-_arguments "${_arguments_options[@]}" : \
-":: :_poxiterminal__pool__help_commands" \
-"*::: :->help" \
-&& ret=0
-
-    case $state in
-    (help)
-        words=($line[1] "${words[@]}")
-        (( CURRENT += 1 ))
-        curcontext="${curcontext%:*:*}:poxiterminal-pool-help-command-$line[1]:"
-        case $line[1] in
-            (setup)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(status)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(sync)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(off)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
@@ -1628,38 +1547,6 @@ _arguments "${_arguments_options[@]}" : \
     ;;
 esac
 ;;
-(pool)
-_arguments "${_arguments_options[@]}" : \
-":: :_poxiterminal__help__pool_commands" \
-"*::: :->pool" \
-&& ret=0
-
-    case $state in
-    (pool)
-        words=($line[1] "${words[@]}")
-        (( CURRENT += 1 ))
-        curcontext="${curcontext%:*:*}:poxiterminal-help-pool-command-$line[1]:"
-        case $line[1] in
-            (setup)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(status)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(sync)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(off)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-        esac
-    ;;
-esac
-;;
 (setup-ai)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
@@ -1689,7 +1576,6 @@ _poxiterminal_commands() {
 'migrate:Migrate the configuration file' \
 'config:Validate or create the PoxiTerminal configuration' \
 'plugin:Check or invoke a local plugin package without starting a GUI or plugin daemon' \
-'pool:Reparto de una suscripción de Claude entre dos personas (servidor Fifty)' \
 'setup-ai:Install (or --remove) AI hooks plus the PoxiTerminal Runtime Skill for Codex and Claude Code' \
 'help:Print this message or the help of the given subcommand(s)' \
     )
@@ -2237,7 +2123,6 @@ _poxiterminal__help_commands() {
 'migrate:Migrate the configuration file' \
 'config:Validate or create the PoxiTerminal configuration' \
 'plugin:Check or invoke a local plugin package without starting a GUI or plugin daemon' \
-'pool:Reparto de una suscripción de Claude entre dos personas (servidor Fifty)' \
 'setup-ai:Install (or --remove) AI hooks plus the PoxiTerminal Runtime Skill for Codex and Claude Code' \
 'help:Print this message or the help of the given subcommand(s)' \
     )
@@ -2588,36 +2473,6 @@ _poxiterminal__help__plugin__run_commands() {
     local commands; commands=()
     _describe -t commands 'poxiterminal help plugin run commands' commands "$@"
 }
-(( $+functions[_poxiterminal__help__pool_commands] )) ||
-_poxiterminal__help__pool_commands() {
-    local commands; commands=(
-'setup:Conecta este PC con el servidor, guarda el token en el almacén seguro del sistema e instala la statusline de Claude (encadenando la que ya tengas)' \
-'status:Muestra el estado del módulo y lo que responde el servidor' \
-'sync:Hace ahora un ciclo completo (leer, enviar y pedir el estado) y cuenta qué ha pasado. Sirve para diagnosticar sin abrir la ventana; no toca tu configuración de Claude' \
-'off:Desactiva el módulo y restaura tu statusline original' \
-    )
-    _describe -t commands 'poxiterminal help pool commands' commands "$@"
-}
-(( $+functions[_poxiterminal__help__pool__off_commands] )) ||
-_poxiterminal__help__pool__off_commands() {
-    local commands; commands=()
-    _describe -t commands 'poxiterminal help pool off commands' commands "$@"
-}
-(( $+functions[_poxiterminal__help__pool__setup_commands] )) ||
-_poxiterminal__help__pool__setup_commands() {
-    local commands; commands=()
-    _describe -t commands 'poxiterminal help pool setup commands' commands "$@"
-}
-(( $+functions[_poxiterminal__help__pool__status_commands] )) ||
-_poxiterminal__help__pool__status_commands() {
-    local commands; commands=()
-    _describe -t commands 'poxiterminal help pool status commands' commands "$@"
-}
-(( $+functions[_poxiterminal__help__pool__sync_commands] )) ||
-_poxiterminal__help__pool__sync_commands() {
-    local commands; commands=()
-    _describe -t commands 'poxiterminal help pool sync commands' commands "$@"
-}
 (( $+functions[_poxiterminal__help__setup-ai_commands] )) ||
 _poxiterminal__help__setup-ai_commands() {
     local commands; commands=()
@@ -2833,73 +2688,6 @@ _poxiterminal__plugin__help__run_commands() {
 _poxiterminal__plugin__run_commands() {
     local commands; commands=()
     _describe -t commands 'poxiterminal plugin run commands' commands "$@"
-}
-(( $+functions[_poxiterminal__pool_commands] )) ||
-_poxiterminal__pool_commands() {
-    local commands; commands=(
-'setup:Conecta este PC con el servidor, guarda el token en el almacén seguro del sistema e instala la statusline de Claude (encadenando la que ya tengas)' \
-'status:Muestra el estado del módulo y lo que responde el servidor' \
-'sync:Hace ahora un ciclo completo (leer, enviar y pedir el estado) y cuenta qué ha pasado. Sirve para diagnosticar sin abrir la ventana; no toca tu configuración de Claude' \
-'off:Desactiva el módulo y restaura tu statusline original' \
-'help:Print this message or the help of the given subcommand(s)' \
-    )
-    _describe -t commands 'poxiterminal pool commands' commands "$@"
-}
-(( $+functions[_poxiterminal__pool__help_commands] )) ||
-_poxiterminal__pool__help_commands() {
-    local commands; commands=(
-'setup:Conecta este PC con el servidor, guarda el token en el almacén seguro del sistema e instala la statusline de Claude (encadenando la que ya tengas)' \
-'status:Muestra el estado del módulo y lo que responde el servidor' \
-'sync:Hace ahora un ciclo completo (leer, enviar y pedir el estado) y cuenta qué ha pasado. Sirve para diagnosticar sin abrir la ventana; no toca tu configuración de Claude' \
-'off:Desactiva el módulo y restaura tu statusline original' \
-'help:Print this message or the help of the given subcommand(s)' \
-    )
-    _describe -t commands 'poxiterminal pool help commands' commands "$@"
-}
-(( $+functions[_poxiterminal__pool__help__help_commands] )) ||
-_poxiterminal__pool__help__help_commands() {
-    local commands; commands=()
-    _describe -t commands 'poxiterminal pool help help commands' commands "$@"
-}
-(( $+functions[_poxiterminal__pool__help__off_commands] )) ||
-_poxiterminal__pool__help__off_commands() {
-    local commands; commands=()
-    _describe -t commands 'poxiterminal pool help off commands' commands "$@"
-}
-(( $+functions[_poxiterminal__pool__help__setup_commands] )) ||
-_poxiterminal__pool__help__setup_commands() {
-    local commands; commands=()
-    _describe -t commands 'poxiterminal pool help setup commands' commands "$@"
-}
-(( $+functions[_poxiterminal__pool__help__status_commands] )) ||
-_poxiterminal__pool__help__status_commands() {
-    local commands; commands=()
-    _describe -t commands 'poxiterminal pool help status commands' commands "$@"
-}
-(( $+functions[_poxiterminal__pool__help__sync_commands] )) ||
-_poxiterminal__pool__help__sync_commands() {
-    local commands; commands=()
-    _describe -t commands 'poxiterminal pool help sync commands' commands "$@"
-}
-(( $+functions[_poxiterminal__pool__off_commands] )) ||
-_poxiterminal__pool__off_commands() {
-    local commands; commands=()
-    _describe -t commands 'poxiterminal pool off commands' commands "$@"
-}
-(( $+functions[_poxiterminal__pool__setup_commands] )) ||
-_poxiterminal__pool__setup_commands() {
-    local commands; commands=()
-    _describe -t commands 'poxiterminal pool setup commands' commands "$@"
-}
-(( $+functions[_poxiterminal__pool__status_commands] )) ||
-_poxiterminal__pool__status_commands() {
-    local commands; commands=()
-    _describe -t commands 'poxiterminal pool status commands' commands "$@"
-}
-(( $+functions[_poxiterminal__pool__sync_commands] )) ||
-_poxiterminal__pool__sync_commands() {
-    local commands; commands=()
-    _describe -t commands 'poxiterminal pool sync commands' commands "$@"
 }
 (( $+functions[_poxiterminal__setup-ai_commands] )) ||
 _poxiterminal__setup-ai_commands() {

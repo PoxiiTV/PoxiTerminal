@@ -1,5 +1,61 @@
 # Changelog
 
+## 0.5.0
+
+### 🇪🇸 Español
+
+**Las sesiones de Claude que no usas duermen y dejan de gastar RAM.** Cada Claude abierto ocupa unos 240 MB aunque no haga nada.
+
+- **Se congelan** cuando la pestaña no está a la vista y Claude lleva **5 minutos** parado (sin trabajar ni tareas en segundo plano). La memoria física baja casi a 0.
+- **Despiertan solas** al entrar en la pestaña o al pulsar una tecla, al instante y tal cual estaban.
+- **Tras 1 hora** se cierran del todo (0 MB). Al volver se reanuda la misma conversación con `claude --resume`.
+- La pestaña dormida lleva un icono 💤 y una tarjeta te dice qué ha pasado.
+- Se puede desactivar en **Configuración → Avanzado → Dormir las sesiones de Claude sin usar**.
+
+**Modelo y cuota en la línea de estado de Claude Code**, en cada conversación: `Opus 5.5 · esfuerzo alto · ultracode · 5h 9% (hoy 18:50) · semana 20% (dom 23:00)`.
+
+- El % se pinta en verde, amarillo o rojo según lo gastado, con el **día y la hora** en que se reinicia cada ventana.
+- Si ya tenías otra línea de estado (por ejemplo la de Orca), se mantiene debajo.
+- La tarjeta **Cuota de Claude** del centro de control de IA (`Ctrl+Shift+A`) muestra lo mismo en grande.
+- Se quita en **Configuración → Avanzado → Modelo y cuota en la línea de estado de Claude**.
+
+**Al apagar el PC ya no se pierde nada.** Windows cerraba las consolas antes que PoxiTerminal y cada pestaña que caía se guardaba como cerrada; al encender, todo vacío. Ahora vuelven las pestañas y cada conversación de Claude.
+
+**La ventana se abre donde la dejaste**, con su tamaño y maximizada o no.
+
+**Las imágenes son las de verdad.** Claude Code vuelve a numerar `[Image #1]` al reanudar o compactar una conversación, y PoxiTerminal enseñaba a veces la de otro mensaje. Ahora cada miniatura sale del mensaje que tienes en pantalla.
+
+**Adiós al módulo Pool.** Se borran sus datos y su token; tu línea de estado anterior se conserva.
+
+**Más castellano:** la plantilla de configuración Lua, `poxiterminal config init --language es-ES` y el botón «Registros» de SSH.
+
+### 🇬🇧 English
+
+**Claude sessions you are not using go to sleep and stop using RAM.** Each open Claude takes about 240 MB even when idle.
+
+- **Frozen** when the tab is not in view and Claude has been idle for **5 minutes** (not working, no background tasks). Physical memory drops to almost 0.
+- **Wake up by themselves** when you open the tab or press a key, instantly and exactly as they were.
+- **After 1 hour** they are closed completely (0 MB). Coming back resumes the same conversation with `claude --resume`.
+- A sleeping tab shows a 💤 icon and a card explains what happened.
+- Can be turned off in **Settings → Advanced → Put idle Claude sessions to sleep**.
+
+**Model and quota in Claude Code's status line**, per conversation: `Opus 5.5 · effort high · ultracode · 5h 9% (today 18:50) · week 20% (Sun 23:00)`.
+
+- The % is green, yellow or red depending on usage, with the **day and time** each window resets.
+- If you already had a status line (for example Orca's), it is kept below.
+- The **Claude quota** card in the AI control center (`Ctrl+Shift+A`) shows the same, big.
+- Turn it off in **Settings → Advanced → Model and quota in Claude's status line**.
+
+**Shutting down the PC no longer loses anything.** Windows closed the consoles before PoxiTerminal and every tab that went down was saved as closed, so you came back to nothing. Tabs and every Claude conversation now come back.
+
+**The window opens where you left it**, with its size and maximized state.
+
+**Images are the real ones.** Claude Code renumbers `[Image #1]` when a conversation is resumed or compacted, and PoxiTerminal sometimes showed the one from another message. Each thumbnail now comes from the message on screen.
+
+**Goodbye, Pool module.** Its data and token are removed; your previous status line is kept.
+
+**More Spanish:** the Lua configuration template, `poxiterminal config init --language es-ES` and the SSH "Logs" button.
+
 ## 0.4.1
 
 ### 🇪🇸 Español

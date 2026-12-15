@@ -66,7 +66,7 @@ mod mac_menu;
 mod notifications;
 mod palette;
 mod pane_header;
-mod pool_card;
+mod quota_card;
 mod quick_jump;
 mod quick_terminal;
 mod recipes;

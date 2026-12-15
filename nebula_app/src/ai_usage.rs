@@ -66,6 +66,9 @@ pub(crate) struct SessionImage {
     pub origin: ImageOrigin,
     /// "Image #3" para las enviadas por el usuario; ruta del archivo para las leídas (Read), si se conoce.
     pub label: Option<String>,
+    /// Texto del mensaje con el que se envió (vacío en las leídas): distingue dos «Image #1» de
+    /// un mismo transcript, que Claude Code renumera al reanudar o compactar.
+    pub prompt: String,
     pub media_type: String,
     pub bytes: Arc<Vec<u8>>,
 }
@@ -407,11 +410,17 @@ impl UsageTracker {
             text_markers(items, "text", "text")
         };
         let mut labels = labels.into_iter();
+        let prompt = prompt_text(items, "text", "text");
 
         for item in items {
             match item["type"].as_str() {
                 Some("image") => {
-                    self.push_claude_image(ImageOrigin::Sent, labels.next(), &item["source"])
+                    self.push_claude_image(
+                        ImageOrigin::Sent,
+                        labels.next(),
+                        &prompt,
+                        &item["source"],
+                    );
                 },
                 Some("tool_result") => {
                     let tool_id = item["tool_use_id"].as_str().unwrap_or_default();
@@ -419,12 +428,19 @@ impl UsageTracker {
                     let group = self.group_of_tool.remove(tool_id);
                     for part in item["content"].as_array().into_iter().flatten() {
                         if part["type"] == "image" {
+                            let before = self.images.last().map(|image| Arc::as_ptr(&image.bytes));
                             self.push_claude_image(
                                 ImageOrigin::Read,
                                 file.clone(),
+                                "",
                                 &part["source"],
                             );
-                            let image = self.images.last().cloned();
+                            // Si no se añadió (demasiado grande o ilegible), la última es otra.
+                            let image = self
+                                .images
+                                .last()
+                                .filter(|image| Some(Arc::as_ptr(&image.bytes)) != before)
+                                .cloned();
                             if let (Some(group), Some(image)) =
                                 (group.and_then(|group| self.group_at(group)), image)
                             {
@@ -440,14 +456,20 @@ impl UsageTracker {
         }
     }
 
-    fn push_claude_image(&mut self, origin: ImageOrigin, label: Option<String>, source: &Value) {
+    fn push_claude_image(
+        &mut self,
+        origin: ImageOrigin,
+        label: Option<String>,
+        prompt: &str,
+        source: &Value,
+    ) {
         if source["type"] != "base64" {
             return;
         }
         if let (Some(media_type), Some(data)) =
             (source["media_type"].as_str(), source["data"].as_str())
         {
-            self.push_image(origin, label, media_type, data);
+            self.push_image(origin, label, prompt, media_type, data);
         }
     }
 
@@ -486,6 +508,7 @@ impl UsageTracker {
                     return;
                 };
                 let mut labels = text_markers(items, "input_text", "text").into_iter();
+                let prompt = prompt_text(items, "input_text", "text");
                 for item in items {
                     if item["type"] != "input_image" {
                         continue;
@@ -499,7 +522,7 @@ impl UsageTracker {
                     else {
                         continue;
                     };
-                    self.push_image(ImageOrigin::Sent, label, media_type, data);
+                    self.push_image(ImageOrigin::Sent, label, &prompt, media_type, data);
                 }
             },
             _ => {},
@@ -522,6 +545,7 @@ impl UsageTracker {
         &mut self,
         origin: ImageOrigin,
         label: Option<String>,
+        prompt: &str,
         media_type: &str,
         data: &str,
     ) {
@@ -537,6 +561,7 @@ impl UsageTracker {
         self.images.push(SessionImage {
             origin,
             label,
+            prompt: prompt.to_owned(),
             media_type: media_type.to_owned(),
             bytes: Arc::new(bytes),
         });
@@ -545,6 +570,16 @@ impl UsageTracker {
 
 fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     haystack.windows(needle.len()).any(|window| window == needle)
+}
+
+/// Texto de los bloques de un mensaje, recortado (solo sirve para reconocerlo).
+fn prompt_text(items: &[Value], text_type: &str, text_key: &str) -> String {
+    let text: Vec<&str> = items
+        .iter()
+        .filter(|item| item["type"] == text_type)
+        .filter_map(|item| item[text_key].as_str())
+        .collect();
+    text.join(" ").chars().take(4000).collect()
 }
 
 /// Marcadores "[Image #N]" (como "Image #N") de los bloques de texto, en orden.

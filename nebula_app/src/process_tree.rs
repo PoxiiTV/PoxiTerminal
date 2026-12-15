@@ -281,6 +281,35 @@ pub fn agent_child(root_pid: u32) -> Option<String> {
     })
 }
 
+/// El proceso del agente `kind` bajo `root_pid` (el shell del panel) y todos sus descendientes
+/// (servidores MCP), con el agente primero. `None` si no está o si alguno de sus descendientes es
+/// un shell: eso es un comando suyo en marcha (Bash en segundo plano) y no se puede dormir.
+// ponytail: solo reconoce el agente por el nombre del ejecutable (claude.exe nativo); una
+// instalación por npm corre como node.exe y no se duerme.
+pub fn idle_agent_tree(root_pid: u32, kind: crate::ai_agents::AgentKind) -> Option<Vec<u32>> {
+    idle_agent_tree_in(&descendants(root_pid).ok()?, kind)
+}
+
+fn idle_agent_tree_in(rows: &[ProcessEntry], kind: crate::ai_agents::AgentKind) -> Option<Vec<u32>> {
+    let agent = rows.iter().skip(1).find(|row| {
+        crate::ai_agents::AgentKind::parse(&display_name(&row.executable)) == Some(kind)
+    })?;
+    let mut tree = vec![agent.pid];
+    let mut index = 0;
+    while let Some(&parent) = tree.get(index) {
+        for row in rows.iter().filter(|row| row.parent_pid == parent && row.pid != parent) {
+            if is_shell_executable(&row.executable) {
+                return None;
+            }
+            if !tree.contains(&row.pid) {
+                tree.push(row.pid);
+            }
+        }
+        index += 1;
+    }
+    Some(tree)
+}
+
 /// 上溯上限。真实的 pane 进程链是 shell → 解释器 → agent → 子进程，个位数
 /// 深度；给足余量同时保证快照里的父指针成环时一定会停。
 const MAX_ANCESTRY_DEPTH: u32 = 64;
@@ -423,6 +452,29 @@ mod tests {
         is_interactive_shell_command, is_stateless_process, resolve_agent_ancestor,
         resolve_within_tree, verified_parentage,
     };
+
+    #[test]
+    fn idle_agent_tree_takes_the_agent_and_its_mcp_servers_but_not_busy_ones() {
+        use crate::ai_agents::AgentKind;
+        let row = |pid, parent_pid, executable: &str| ProcessEntry {
+            pid,
+            parent_pid,
+            executable: executable.into(),
+            depth: 0,
+        };
+        let idle = vec![
+            row(1, 0, "powershell.exe"),
+            row(2, 1, "claude.exe"),
+            row(3, 2, "node.exe"),
+            row(4, 3, "python.exe"),
+            row(5, 1, "conhost.exe"),
+        ];
+        assert_eq!(super::idle_agent_tree_in(&idle, AgentKind::Claude), Some(vec![2, 3, 4]));
+        let mut busy = idle.clone();
+        busy.push(row(6, 2, "bash.exe"));
+        assert_eq!(super::idle_agent_tree_in(&busy, AgentKind::Claude), None);
+        assert_eq!(super::idle_agent_tree_in(&idle[..1], AgentKind::Claude), None);
+    }
 
     #[test]
     fn login_shell_process_names_are_stateless_without_exempting_other_programs() {

@@ -45,6 +45,8 @@ const RESET_KEYS: &[&str] = &[
     "vcs_display",
     "bell",
     "ai_toasts",
+    "claude_statusline",
+    "sleep_idle_ai",
     "notification_duration",
     "fetch",
     "auto_check_updates",

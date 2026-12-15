@@ -313,8 +313,6 @@ pub enum Subcommands {
     Config(ConfigOptions),
     /// Check or invoke a local plugin package without starting a GUI or plugin daemon.
     Plugin(crate::plugins::cli::Options),
-    /// Reparto de una suscripción de Claude entre dos personas (servidor Fifty).
-    Pool(crate::pool::cli::Options),
     /// Test system notification (toast) delivery.
     #[cfg(windows)]
     NotifyTest,
@@ -902,8 +900,8 @@ pub struct ConfigInitOptions {
 pub enum ConfigLanguage {
     #[value(name = "system")]
     System,
-    #[value(name = "zh-CN")]
-    ZhCn,
+    #[value(name = "es-ES")]
+    EsEs,
     #[value(name = "en-US")]
     EnUs,
 }
@@ -912,7 +910,7 @@ impl ConfigLanguage {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::System => "system",
-            Self::ZhCn => "zh-CN",
+            Self::EsEs => "es-ES",
             Self::EnUs => "en-US",
         }
     }
@@ -1544,12 +1542,12 @@ mod tests {
         ));
 
         let init =
-            Options::try_parse_from(["pebrel", "config", "init", "--language", "zh-CN"]).unwrap();
+            Options::try_parse_from(["pebrel", "config", "init", "--language", "es-ES"]).unwrap();
         assert!(matches!(
             init.subcommands,
             Some(Subcommands::Config(ConfigOptions {
                 command: ConfigCommand::Init(ConfigInitOptions {
-                    language: ConfigLanguage::ZhCn,
+                    language: ConfigLanguage::EsEs,
                     ..
                 })
             }))

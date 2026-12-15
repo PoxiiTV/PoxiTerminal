@@ -179,7 +179,7 @@ impl TerminalView {
             None => self
                 .grid_line_text(point)
                 .and_then(|line| image_ref_at(&line, point.column.0))
-                .and_then(|found| self.resolve_image_ref(found, cx)),
+                .and_then(|found| self.resolve_image_ref(found, point, cx)),
         };
         match (found, &self.image_hover) {
             (Some(next), Some(current)) if current.key == next.key => {},
@@ -213,22 +213,30 @@ impl TerminalView {
         }
     }
 
-    fn resolve_image_ref(&mut self, found: ImageRef, cx: &mut Context<Self>) -> Option<ImageHover> {
+    fn resolve_image_ref(
+        &mut self,
+        found: ImageRef,
+        point: TermPoint,
+        cx: &mut Context<Self>,
+    ) -> Option<ImageHover> {
         match found {
             ImageRef::Attached(number) => {
                 let label = format!("Image #{number}");
+                // Varias «Image #1» pueden convivir (Claude Code renumera al reanudar): la clave
+                // incluye la fila para que cada etiqueta tenga su propia vista previa.
+                let key = format!("{label}@{}", point.line.0);
                 if let Some(current) = &self.image_hover {
-                    if current.key == label {
+                    if current.key == key {
                         return Some(current.clone());
                     }
                 }
+                let context: String = (-2..=2)
+                    .filter_map(|offset| self.grid_line_text(TermPoint::new(point.line + offset, point.column)))
+                    .collect::<Vec<_>>()
+                    .join(" ");
                 let tracker = self.session_tracker()?;
                 let image: Option<SessionImage> = tracker.try_lock().ok().and_then(|tracker| {
-                    tracker
-                        .images()
-                        .iter()
-                        .rev()
-                        .find(|image| image.label.as_deref() == Some(label.as_str()))
+                    super::session_thumbs::attached_image(tracker.images(), &label, &context)
                         .cloned()
                 });
                 let Some(image) = image else {
@@ -237,7 +245,7 @@ impl TerminalView {
                     self.poll_session_tracker(tracker, cx);
                     return None;
                 };
-                Some(session_hover(label.clone(), format!("[{label}]"), image))
+                Some(session_hover(key, format!("[{label}]"), image))
             },
             ImageRef::Path(text) => {
                 // Primero, la imagen tal como la leyó la IA (transcript): vale

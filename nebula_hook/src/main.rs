@@ -31,7 +31,7 @@
 //! nebula-hook codex --chain <exe> <fixed…> <json> # + exec previous notifier
 //! nebula-hook opencode <json>                     # payload as last arg
 //! nebula-hook pi <json>                           # payload as last arg
-//! nebula-hook claude-statusline --dir <pool dir>  # statusline de Claude (módulo Pool)
+//! nebula-hook claude-statusline --dir <dir> [--lang en]  # statusline de Claude (modelo y cuota)
 //! ```
 //! `--chain` exists because codex has a single `notify` slot which may
 //! already be taken (e.g. OpenAI's own computer-use notifier): we forward to
@@ -43,6 +43,7 @@
 
 use std::io::{Read, Write};
 
+mod localtime;
 mod statusline;
 
 const MAX_PAYLOAD_BYTES: usize = 1 << 20;

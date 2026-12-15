@@ -6,6 +6,7 @@
 
 mod shutdown;
 pub(crate) use shutdown::{quit_all, quit_for_update};
+mod remembered_geometry;
 mod startup_geometry;
 pub(super) use startup_geometry::prepare_initial_grid;
 
@@ -442,8 +443,20 @@ fn workspace_window_options(
                     )
                 },
             );
+            // La primera ventana vuelve donde estaba la última vez.
+            let first = !cx
+                .global::<WindowRegistry>()
+                .entries
+                .iter()
+                .any(|entry| entry.role == WindowRole::Regular);
+            let window_bounds = match first.then(|| remembered_geometry::load(cx)).flatten() {
+                Some(saved) if saved.maximized => WindowBounds::Maximized(saved.bounds),
+                Some(saved) => WindowBounds::Windowed(saved.bounds),
+                None => WindowBounds::Windowed(bounds),
+            };
+            let bounds = window_bounds.get_bounds();
             crate::platform::window_chrome::configure_options(WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                window_bounds: Some(window_bounds),
                 window_min_size: Some(size(px(760.0), px(540.0)).min(&bounds.size)),
                 titlebar: Some(TitleBar::title_bar_options()),
                 app_id: Some("pebrel".to_owned()),
@@ -1441,6 +1454,7 @@ pub(crate) fn publish_runtime_snapshot_with_current(
 
 pub(crate) fn autosave_tick(cx: &mut App) {
     persist_quick_size(cx);
+    remembered_geometry::remember(cx);
     if let Err(error) = save_combined_session(cx, false) {
         log::warn!("Session checkpoint: {error}");
         return;
@@ -1494,6 +1508,11 @@ fn combined_session(
         sessions.push((active_handle == Some(entry.handle), session));
     }
     combine_sessions(sessions)
+}
+
+/// Ver [`SessionPersistence::hold_after_exit`].
+pub(super) fn hold_session_after_exit(cx: &mut App) {
+    cx.global_mut::<WindowRegistry>().session_persistence.hold_after_exit();
 }
 
 fn save_combined_session(cx: &mut App, clean: bool) -> std::io::Result<()> {

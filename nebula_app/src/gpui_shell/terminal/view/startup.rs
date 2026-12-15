@@ -266,6 +266,7 @@ impl TerminalView {
             session_tracker: None,
             session_tracker_polling: false,
             image_hover: None,
+            sleep: Default::default(),
             image_loading: None,
             session_thumbs: Default::default(),
             lightbox: None,

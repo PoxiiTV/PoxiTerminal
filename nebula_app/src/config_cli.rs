@@ -107,10 +107,10 @@ mod tests {
         let path = temp.path().join("nebula.lua");
         let options = ConfigInitOptions {
             config_file: Some(path.clone()),
-            language: ConfigLanguage::ZhCn,
+            language: ConfigLanguage::EsEs,
             force: false,
         };
         assert_eq!(run_init(options), 0);
-        assert_eq!(fs::read_to_string(path).unwrap(), template::CHINESE_TEMPLATE);
+        assert_eq!(fs::read_to_string(path).unwrap(), template::SPANISH_TEMPLATE);
     }
 }

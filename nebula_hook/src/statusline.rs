@@ -1,15 +1,18 @@
-//! `poxiterminal-hook claude-statusline --dir <pool dir>` — el comando de statusline de Claude Code
-//! cuando el módulo Pool está activado.
+//! `poxiterminal-hook claude-statusline --dir <dir> [--lang en]` — el comando de statusline de
+//! Claude Code que instala PoxiTerminal.
 //!
 //! Claude lo ejecuta tras cada respuesta con el JSON de estado por stdin y muestra lo que imprima
 //! por stdout. Este helper hace tres cosas, todas sin depender de que PoxiTerminal esté abierto:
 //!
 //! 1. Guarda el payload crudo en `<dir>/statusline/<session_id>.json` (escritura atómica). La app
-//!    lo lee cuando está en marcha; no se parsea JSON aquí (el crate es `std` puro).
+//!    lo lee para la tarjeta de cuota del centro de control de IA.
 //! 2. Ejecuta la statusline anterior del usuario si hay una guardada en `<dir>/chain.txt` (Claude
 //!    solo admite un comando), pasándole el mismo payload.
-//! 3. Imprime la línea de estado que la app deja en `<dir>/line.txt`, seguida de la salida de la
-//!    statusline encadenada.
+//! 3. Imprime su propia línea (modelo y % de cuota de 5 h y semanal de esa conversación), seguida
+//!    de la salida de la statusline encadenada.
+//!
+//! El crate es `std` puro: los pocos campos que hacen falta se sacan con [`field`], sin parsear el
+//! JSON entero.
 //!
 //! Igual que el resto del helper: nunca falla hacia Claude (siempre sale con 0) y está acotado en
 //! tiempo.
@@ -59,11 +62,12 @@ fn shells() -> Vec<PathBuf> {
 /// Punto de entrada: `args` son los argumentos tras `claude-statusline`.
 pub fn run(args: &[String]) {
     let dir = dir_arg(args);
+    let english = args.windows(2).any(|pair| pair[0] == "--lang" && pair[1] == "en");
     let (done, finished) = mpsc::sync_channel::<String>(1);
     let spawned = std::thread::Builder::new()
         .name("hook-statusline".into())
         .spawn(move || {
-            let output = std::panic::catch_unwind(|| produce(dir.as_deref())).unwrap_or_default();
+            let output = std::panic::catch_unwind(|| produce(dir.as_deref(), english)).unwrap_or_default();
             let _ = done.send(output);
         })
         .is_ok();
@@ -79,11 +83,12 @@ fn dir_arg(args: &[String]) -> Option<PathBuf> {
     args.get(at + 1).filter(|value| !value.is_empty()).map(PathBuf::from)
 }
 
-fn produce(dir: Option<&Path>) -> String {
+fn produce(dir: Option<&Path>, english: bool) -> String {
     let payload = read_bounded(std::io::stdin().lock()).unwrap_or_default();
     let Some(dir) = dir else { return String::new() };
+    let text = std::str::from_utf8(&payload).unwrap_or_default();
 
-    if let Some(session) = std::str::from_utf8(&payload).ok().and_then(session_id) {
+    if let Some(session) = session_id(text) {
         let _ = write_atomic(&dir.join("statusline").join(format!("{session}.json")), &payload);
     }
 
@@ -92,8 +97,188 @@ fn produce(dir: Option<&Path>) -> String {
         .map(|text| text.trim().to_owned())
         .filter(|command| !command.is_empty())
         .and_then(|command| run_chain(&command, &payload));
-    let line = std::fs::read_to_string(dir.join("line.txt")).ok();
-    compose(line.as_deref(), chained.as_deref())
+    let ultracode = top_string(text, "transcript_path")
+        .map(|path| path.replace("\\\\", "\\"))
+        .is_some_and(|path| ultracode_on(Path::new(&path)));
+    let line = quota_line(text, unix_now(), english, ultracode, crate::localtime::local);
+    compose(Some(&line), chained.as_deref())
+}
+
+/// Valor de una clave de texto del nivel superior del payload (`"transcript_path":"…"`).
+fn top_string<'a>(payload: &'a str, key: &str) -> Option<&'a str> {
+    let at = payload.find(&format!("\"{key}\""))? + key.len() + 2;
+    let value = payload[at..].trim_start().strip_prefix(':')?.trim_start().strip_prefix('"')?;
+    let mut escaped = false;
+    for (index, c) in value.char_indices() {
+        match c {
+            '\\' if !escaped => escaped = true,
+            '"' if !escaped => return Some(&value[..index]),
+            _ => escaped = false,
+        }
+    }
+    None
+}
+
+/// Lo último que se lee de un transcript muy largo: el marcador de ultracode más reciente está al
+/// final casi siempre (Claude lo repite al activarse y al cambiar de contexto).
+const MAX_TRANSCRIPT_SCAN: u64 = 64 << 20;
+
+/// ¿Está ultracode activo en esa conversación? Claude no lo pone en el payload; en el transcript
+/// deja un adjunto `ultra_effort_enter` al activarlo y `ultra_effort_exit` al quitarlo.
+fn ultracode_on(transcript: &Path) -> bool {
+    use std::io::{Seek, SeekFrom};
+    if transcript.extension().is_none_or(|ext| ext != "jsonl") {
+        return false;
+    }
+    let Ok(mut file) = std::fs::File::open(transcript) else { return false };
+    let size = file.metadata().map_or(0, |meta| meta.len());
+    if size > MAX_TRANSCRIPT_SCAN {
+        let _ = file.seek(SeekFrom::Start(size - MAX_TRANSCRIPT_SCAN));
+    }
+    let mut bytes = Vec::new();
+    if file.take(MAX_TRANSCRIPT_SCAN).read_to_end(&mut bytes).is_err() {
+        return false;
+    }
+    let last = |needle: &[u8]| bytes.windows(needle.len()).rposition(|window| window == needle);
+    match (last(b"\"ultra_effort_enter\""), last(b"\"ultra_effort_exit\"")) {
+        (Some(enter), Some(exit)) => enter > exit,
+        (Some(_), None) => true,
+        _ => false,
+    }
+}
+
+fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs() as i64)
+}
+
+/// Valor crudo (sin comillas si es cadena) de la primera clave `key` que aparezca tras la clave
+/// `parent`, sin salir del objeto de `parent`. Basta para el payload de Claude, que es plano en esos
+/// tramos (`"model":{"id":…,"display_name":…}`, `"five_hour":{"used_percentage":…}`).
+fn field<'a>(payload: &'a str, parent: &str, key: &str) -> Option<&'a str> {
+    let start = payload.find(&format!("\"{parent}\""))?;
+    let object = &payload[start..];
+    let object = &object[..object.find('}').unwrap_or(object.len())];
+    let at = object.find(&format!("\"{key}\""))? + key.len() + 2;
+    let value = object[at..].trim_start().strip_prefix(':')?.trim_start();
+    if let Some(quoted) = value.strip_prefix('"') {
+        return quoted.find('"').map(|end| &quoted[..end]);
+    }
+    let end = value.find([',', '}', ' ', '\n', '\r']).unwrap_or(value.len());
+    Some(value[..end].trim()).filter(|raw| !raw.is_empty() && *raw != "null")
+}
+
+/// `2h 10m`, `3d 4h` o `25m` hasta `resets_at` (segundos Unix).
+fn countdown(resets_at: i64, now: i64) -> Option<String> {
+    let left = resets_at - now;
+    if left <= 0 {
+        return None;
+    }
+    let (days, hours, minutes) = (left / 86_400, left % 86_400 / 3600, left % 3600 / 60);
+    Some(if days > 0 {
+        format!("{days}d {hours}h")
+    } else if hours > 0 {
+        format!("{hours}h {minutes}m")
+    } else {
+        format!("{}m", minutes.max(1))
+    })
+}
+
+/// Cuándo se reinicia, en hora local: `hoy 18:30`, `mañana 02:00` o `lun 10:00`. Sin hora local
+/// (no debería pasar) queda la cuenta atrás.
+fn reset_label(
+    resets_at: i64,
+    now: i64,
+    english: bool,
+    local: impl Fn(i64) -> Option<crate::localtime::Local>,
+) -> Option<String> {
+    if resets_at <= now {
+        return None;
+    }
+    let (Some(at), Some(today), Some(tomorrow)) = (local(resets_at), local(now), local(now + 86_400))
+    else {
+        return countdown(resets_at, now);
+    };
+    const DAYS_ES: [&str; 7] = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+    const DAYS_EN: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    let day = if at.date() == today.date() {
+        if english { "today" } else { "hoy" }
+    } else if at.date() == tomorrow.date() {
+        if english { "tomorrow" } else { "mañana" }
+    } else if english {
+        DAYS_EN[at.weekday as usize % 7]
+    } else {
+        DAYS_ES[at.weekday as usize % 7]
+    };
+    Some(format!("{day} {:02}:{:02}", at.hour, at.minute))
+}
+
+/// `5h 21% (hoy 18:30)` con el % en verde, amarillo o rojo según lo gastado.
+fn window_text(
+    payload: &str,
+    window: &str,
+    label: &str,
+    now: i64,
+    english: bool,
+    local: &impl Fn(i64) -> Option<crate::localtime::Local>,
+) -> Option<String> {
+    let used: f64 = field(payload, window, "used_percentage")?.parse().ok()?;
+    let used = used.round().clamp(0.0, 100.0) as u8;
+    let color = match used {
+        0..50 => "32",
+        50..80 => "33",
+        _ => "31",
+    };
+    let reset = field(payload, window, "resets_at")
+        .and_then(|raw| raw.parse::<f64>().ok())
+        .and_then(|at| reset_label(at as i64, now, english, local))
+        .map(|left| format!(" \x1b[2m({left})\x1b[0m"))
+        .unwrap_or_default();
+    Some(format!("\x1b[2m{label}\x1b[0m \x1b[{color}m{used}%\x1b[0m{reset}"))
+}
+
+/// Nivel de esfuerzo de Claude (`effort.level`) en el idioma de la interfaz.
+fn effort_text(level: &str, english: bool) -> String {
+    let name = match (level, english) {
+        (_, true) => level,
+        ("low", _) => "bajo",
+        ("medium", _) => "medio",
+        ("high", _) => "alto",
+        ("xhigh", _) => "muy alto",
+        ("max", _) => "máximo",
+        _ => level,
+    };
+    let label = if english { "effort" } else { "esfuerzo" };
+    format!("\x1b[2m{label}\x1b[0m {name}")
+}
+
+/// `Opus 5.5 · esfuerzo alto · ultracode · 5h 21% (hoy 18:30) · semana 18% (lun 10:00)`. Vacía si
+/// el payload no trae nada útil.
+pub fn quota_line(
+    payload: &str,
+    now: i64,
+    english: bool,
+    ultracode: bool,
+    local: impl Fn(i64) -> Option<crate::localtime::Local>,
+) -> String {
+    let model = field(payload, "model", "display_name")
+        .or_else(|| field(payload, "model", "id"))
+        .map(|name| format!("\x1b[1m{name}\x1b[0m"));
+    let effort = field(payload, "effort", "level").map(|level| effort_text(level, english));
+    let ultracode = ultracode.then(|| "\x1b[35multracode\x1b[0m".to_owned());
+    let week = if english { "week" } else { "semana" };
+    [
+        model,
+        effort,
+        ultracode,
+        window_text(payload, "five_hour", "5h", now, english, &local),
+        window_text(payload, "seven_day", week, now, english, &local),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" \x1b[2m·\x1b[0m ")
 }
 
 fn read_bounded(mut reader: impl Read) -> std::io::Result<Vec<u8>> {
@@ -119,7 +304,7 @@ pub fn session_id(payload: &str) -> Option<String> {
     valid.then(|| id.to_owned())
 }
 
-/// Primera línea de `line.txt` (recortada) y a continuación la salida encadenada.
+/// Primera línea de la nuestra (recortada) y a continuación la salida encadenada.
 pub fn compose(line: Option<&str>, chained: Option<&str>) -> String {
     let own: String = line
         .and_then(|text| text.trim_start_matches('\u{feff}').lines().next())
@@ -239,6 +424,87 @@ mod tests {
             let payload = format!(r#"{{"session_id":"{hostile}"}}"#);
             assert_eq!(session_id(&payload), None, "{hostile:?}");
         }
+    }
+
+    const PAYLOAD: &str = r#"{"session_id":"s","transcript_path":"C:\\Users\\x\\a.jsonl","model":{"id":"claude-opus-5-5","display_name":"Opus 5.5"},
+        "effort":{"level":"high"},"workspace":{"current_dir":"C:/x"},"rate_limits":{"five_hour":{"used_percentage":21.4,"resets_at":1000},
+        "seven_day":{"used_percentage":85,"resets_at":"400000"}}}"#;
+
+    /// Reloj de prueba en UTC, con el 1 de enero de 1970 en jueves.
+    fn utc(unix: i64) -> Option<crate::localtime::Local> {
+        let days = unix.div_euclid(86_400);
+        let secs = unix.rem_euclid(86_400);
+        Some(crate::localtime::Local {
+            year: 1970,
+            month: 1,
+            day: 1 + days as u32,
+            weekday: ((days + 4).rem_euclid(7)) as u32,
+            hour: (secs / 3600) as u32,
+            minute: (secs % 3600 / 60) as u32,
+        })
+    }
+
+    fn plain(text: &str) -> String {
+        let mut out = String::new();
+        let mut chars = text.chars();
+        while let Some(c) = chars.next() {
+            if c == '\x1b' {
+                chars.by_ref().find(|c| *c == 'm');
+            } else {
+                out.push(c);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn quota_line_shows_model_effort_ultracode_and_reset_days() {
+        // now = jueves 00:00; 5h se reinicia hoy 00:16; la semana, el lunes (día 4) 15:06.
+        assert_eq!(
+            plain(&quota_line(PAYLOAD, 0, false, true, utc)),
+            "Opus 5.5 · esfuerzo alto · ultracode · 5h 21% (hoy 00:16) · semana 85% (lun 15:06)"
+        );
+        assert_eq!(
+            plain(&quota_line(PAYLOAD, 300_000, true, false, utc)),
+            "Opus 5.5 · effort high · 5h 21% · week 85% (tomorrow 15:06)"
+        );
+        assert!(quota_line(PAYLOAD, 0, false, false, utc).contains("\x1b[31m85%"), "85 % en rojo");
+    }
+
+    #[test]
+    fn quota_line_degrades_gracefully() {
+        assert_eq!(quota_line("{}", 0, false, false, utc), "");
+        assert_eq!(quota_line("no es json", 0, false, false, utc), "");
+        let only_model = r#"{"model":{"id":"claude-sonnet-5-5"},"rate_limits":null}"#;
+        assert_eq!(plain(&quota_line(only_model, 0, false, false, utc)), "claude-sonnet-5-5");
+        let no_reset = r#"{"rate_limits":{"five_hour":{"used_percentage":3,"resets_at":null}}}"#;
+        assert_eq!(plain(&quota_line(no_reset, 0, false, false, utc)), "5h 3%");
+        // Sin hora local: cuenta atrás.
+        assert_eq!(reset_label(7200, 0, false, |_| None).as_deref(), Some("2h 0m"));
+    }
+
+    #[test]
+    fn transcript_path_is_unescaped_and_ultracode_follows_the_last_marker() {
+        assert_eq!(top_string(PAYLOAD, "transcript_path"), Some(r"C:\\Users\\x\\a.jsonl"));
+        let dir = std::env::temp_dir().join(format!("ultracode-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("t.jsonl");
+        let write = |text: &str| std::fs::write(&file, text).unwrap();
+        write(r#"{"attachment":{"type":"ultra_effort_enter"}}"#);
+        assert!(ultracode_on(&file));
+        write(r#"{"attachment":{"type":"ultra_effort_enter"}}{"attachment":{"type":"ultra_effort_exit"}}"#);
+        assert!(!ultracode_on(&file));
+        write("nada");
+        assert!(!ultracode_on(&file));
+        assert!(!ultracode_on(&dir.join("t.txt")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn countdown_formats_days_hours_and_minutes() {
+        assert_eq!(countdown(100, 200), None);
+        assert_eq!(countdown(30, 0).as_deref(), Some("1m"));
+        assert_eq!(countdown(3 * 86_400 + 4 * 3600, 0).as_deref(), Some("3d 4h"));
     }
 
     #[test]

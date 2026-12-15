@@ -6,6 +6,7 @@ mod agent_activity;
 mod ai_images;
 mod lightbox;
 mod session_thumbs;
+mod sleep;
 mod broadcast;
 mod completion;
 #[cfg(all(test, feature = "gpui-test-support"))]
@@ -282,6 +283,8 @@ pub struct TerminalView {
     session_tracker_polling: bool,
     /// Miniatura de imagen bajo el ratón (`[Image #N]` o ruta de imagen).
     image_hover: Option<ai_images::ImageHover>,
+    /// Claude dormido (congelado o cerrado) por llevar un rato sin usarse.
+    sleep: sleep::SleepState,
     /// Clave de la imagen que se está leyendo de disco para la miniatura.
     image_loading: Option<String>,
     /// Miniaturas fijas junto a `[Image #N]` / `Read(foto.png)`.
@@ -572,6 +575,7 @@ impl TerminalView {
         }
         match event {
             TermEvent::Wakeup => {
+                self.sleep.note_activity();
                 self.flush_pending_runtime_submit(cx);
                 self.flush_pending_shell_command(cx);
                 if self.output_visible {
@@ -767,6 +771,9 @@ impl TerminalView {
 
     /// 输入后回到底部并请求重绘。
     fn write_input(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
+        if self.wake_for_input(cx) {
+            return;
+        }
         self.cursor_animation.note_input(&bytes);
         self.prompt_input_epoch = self.prompt_input_epoch.wrapping_add(1);
         self.path_drop.invalidate();
@@ -1484,6 +1491,9 @@ impl Render for TerminalView {
                         });
                     }
                 }
+            }
+            if let Some(overlay) = self.render_sleep_overlay(cx) {
+                root = root.child(overlay);
             }
             if let Some(exited) = &self.exited {
                 root = root.child(

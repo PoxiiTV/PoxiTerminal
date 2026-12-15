@@ -156,6 +156,14 @@ pub(super) fn help(key: &str, language: UiLanguage) -> SettingHelp {
             language.pick("恢复 AI 标签时，继续上次的对话。", "Continues the previous conversation when restoring an AI tab."),
             None,
         ),
+        "sleep_idle_ai" => (
+            language.pick("闲置 5 分钟的 Claude 会话会被冻结，按键即恢复。", "Claude sessions idle for 5 minutes are frozen and wake up on a key press."),
+            Some(language.pick("冻结后几乎不占内存；闲置超过 1 小时会关闭进程，按键时用 --resume 继续。", "Frozen sessions use almost no memory; after 1 hour idle the process is closed and a key press resumes it with --resume.")),
+        ),
+        "claude_statusline" => (
+            language.pick("在 Claude Code 底部显示模型和 5 小时/每周额度。", "Shows the model and the 5-hour and weekly quota at the bottom of Claude Code."),
+            Some(language.pick("会保留你原有的状态栏并接在后面；关闭后原样恢复。", "Your previous status line is kept after ours and restored as it was when turned off.")),
+        ),
         "tray" => (
             language.pick("在通知区域查看 AI 会话状态。", "Shows AI session status in the notification area."),
             None,
@@ -209,6 +217,8 @@ mod tests {
             "keep_session",
             "restore_session",
             "resume_ai",
+            "sleep_idle_ai",
+            "claude_statusline",
             "tray",
         ];
         for key in keys {

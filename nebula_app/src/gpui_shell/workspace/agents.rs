@@ -199,11 +199,16 @@ impl NebulaWorkspace {
         let executor = cx.background_executor().clone();
         cx.spawn(async move |this, cx| {
             loop {
+                // Cada vista con «¿es la pestaña que se está viendo?» (para dormir/despertar).
                 let Ok(views) = this.update(cx, |workspace, _| {
-                    workspace.tabs.iter().filter_map(|tab| match tab {
-                        WorkspaceTab::Terminal { panes, .. } => Some(panes),
+                    let shown = !workspace.window_hidden;
+                    let active = workspace.active;
+                    workspace.tabs.iter().enumerate().filter_map(|(ix, tab)| match tab {
+                        WorkspaceTab::Terminal { panes, .. } => {
+                            Some(panes.iter().map(move |pane| (pane, shown && ix == active)))
+                        },
                         _ => None,
-                    }).flatten().map(|pane| pane.view.downgrade()).collect::<Vec<_>>()
+                    }).flatten().map(|(pane, visible)| (pane.view.downgrade(), visible)).collect::<Vec<_>>()
                 }) else { return };
                 let batches = views.len().div_ceil(4).max(1);
                 let interval = Duration::from_millis((1000 / batches as u64).max(1));
@@ -211,10 +216,12 @@ impl NebulaWorkspace {
                 for batch in views.chunks(4) {
                     executor.timer(interval).await;
                     cx.update(|cx| {
-                        for view in batch {
+                        let sleep = crate::gpui_shell::config::sleep_idle_ai(cx);
+                        for (view, visible) in batch {
                             let _ = view.update(cx, |view, cx| {
                                 view.refresh_agent_screen_state(cx);
                                 view.sync_activity_badges(cx);
+                                view.sleep_tick(sleep, *visible, cx);
                             });
                         }
                     });

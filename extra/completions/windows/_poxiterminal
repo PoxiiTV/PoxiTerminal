@@ -1084,7 +1084,7 @@ _arguments "${_arguments_options[@]}" : \
 (init)
 _arguments "${_arguments_options[@]}" : \
 '--config-file=[Lua configuration path; otherwise use the platform user config directory]:CONFIG_FILE:_files' \
-'--language=[Comment language for the generated template]:LANGUAGE:(system zh-CN en-US)' \
+'--language=[Comment language for the generated template]:LANGUAGE:(system es-ES en-US)' \
 '--force[Back up and replace an existing configuration]' \
 '-h[Print help]' \
 '--help[Print help]' \

@@ -383,7 +383,7 @@ pub(super) fn overlay(
                 .font_family(chrome_family.clone())
                 .text_size(px(ui_px * 0.80))
                 .text_color(ink_dim)
-                .child("Logs"),
+                .child(lang.pick("日志", "Logs")),
         )
         .child(logs_chevron);
     let identity = h_flex()

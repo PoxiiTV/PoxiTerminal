@@ -86,6 +86,8 @@ pub struct Settings {
     pub dim_inactive_panes: bool,
     /// Cached in-app toast preference, independent of native system notifications.
     pub ai_toasts: bool,
+    /// Dormir las sesiones de Claude paradas (ajuste `sleep_idle_ai`).
+    pub sleep_idle_ai: bool,
     /// Cached display lifetime; toast delivery and native notifications are independent.
     pub notification_duration: nebula_settings::NotificationDuration,
     /// 标签关闭按钮与标签插入动画都在渲染热路径读取，必须随全局设置驻留内存。
@@ -118,6 +120,10 @@ impl Global for Settings {}
 /// 回调若尚未注册则回退英文，不能为取语言把磁盘 I/O 带进渲染路径。
 pub(crate) fn ui_language(cx: &App) -> UiLanguage {
     cx.try_global::<Settings>().map(|settings| settings.ui_language).unwrap_or(UiLanguage::EnUs)
+}
+
+pub(crate) fn sleep_idle_ai(cx: &App) -> bool {
+    cx.try_global::<Settings>().is_none_or(|settings| settings.sleep_idle_ai)
 }
 
 pub(crate) fn panel_resize(cx: &App) -> bool {
@@ -301,6 +307,7 @@ impl Settings {
                 .unwrap_or(raw.mouse.focus_follows_mouse),
             dim_inactive_panes: runtime.dim_inactive_panes,
             ai_toasts: runtime.ai_toasts,
+            sleep_idle_ai: runtime.sleep_idle_ai,
             notification_duration: runtime.notification_duration,
             tab_close_visible: runtime.tab_close_visible,
             tab_reveal: runtime.tab_reveal,

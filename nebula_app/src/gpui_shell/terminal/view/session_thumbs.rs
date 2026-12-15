@@ -167,21 +167,47 @@ fn markers_in_line(row: usize, line: &[char], from_bottom: Option<usize>) -> Vec
     found
 }
 
+/// Palabras con las que comparar un prompt con lo que se ve en pantalla.
+fn words(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|word| word.chars().count() >= 3 && !word.eq_ignore_ascii_case("image"))
+        .map(str::to_lowercase)
+}
+
+/// La imagen enviada con la etiqueta `label` («Image #2») que corresponde a la que se ve.
+///
+/// Claude Code reinicia la numeración al reanudar o compactar una conversación, así que en un
+/// mismo transcript puede haber varias «Image #2». Se elige la del mensaje con más palabras en
+/// común con `context` (el texto alrededor de la etiqueta en pantalla); si empatan, la más reciente.
+pub(super) fn attached_image<'a>(
+    images: &'a [SessionImage],
+    label: &str,
+    context: &str,
+) -> Option<&'a SessionImage> {
+    let seen: std::collections::HashSet<String> = words(context).collect();
+    let mut best: Option<(&SessionImage, usize)> = None;
+    for image in images.iter().rev().filter(|image| image.label.as_deref() == Some(label)) {
+        let score = words(&image.prompt).filter(|word| seen.contains(word)).count();
+        if best.is_none_or(|(_, top)| score > top) {
+            best = Some((image, score));
+        }
+    }
+    best.map(|(image, _)| image)
+}
+
 /// Imágenes del transcript que corresponden a una referencia. `groups` son los
-/// bloques con lecturas, del más reciente al más antiguo.
+/// bloques con lecturas, del más reciente al más antiguo; `context`, el texto
+/// alrededor de la referencia en pantalla.
 fn images_for(
     images: &[SessionImage],
     groups: &[(usize, Vec<SessionImage>)],
     kind: &MarkerKind,
+    context: &str,
 ) -> Vec<SessionImage> {
     match kind {
-        MarkerKind::Attached(label) => images
-            .iter()
-            .rev()
-            .find(|image| image.label.as_deref() == Some(label.as_str()))
-            .cloned()
-            .into_iter()
-            .collect(),
+        MarkerKind::Attached(label) => {
+            attached_image(images, label, context).cloned().into_iter().collect()
+        },
         MarkerKind::ReadPath(path) => {
             // La CLI muestra la ruta relativa o recortada; el transcript guarda
             // la absoluta. Se compara por el final, con barras normalizadas.
@@ -211,7 +237,7 @@ fn images_for(
 
 /// Imagen leída por la IA cuya ruta termina en `path` (para la vista previa).
 pub(super) fn read_image_for_path(images: &[SessionImage], path: &str) -> Option<SessionImage> {
-    images_for(images, &[], &MarkerKind::ReadPath(path.to_owned())).into_iter().next()
+    images_for(images, &[], &MarkerKind::ReadPath(path.to_owned()), "").into_iter().next()
 }
 
 fn image_format(media_type: &str) -> gpui::ImageFormat {
@@ -235,8 +261,9 @@ pub(in crate::gpui_shell::terminal) struct InlineImageCache {
 }
 
 impl TerminalView {
-    /// Referencias a imágenes en las filas visibles ahora mismo.
-    fn visible_markers(&self) -> Vec<(Marker, usize)> {
+    /// Referencias a imágenes en las filas visibles ahora mismo, con las filas
+    /// que puede ocupar cada una y el texto de alrededor (su fila y las vecinas).
+    fn visible_markers(&self) -> Vec<(Marker, usize, String)> {
         let Some(session) = &self.session else { return Vec::new() };
         let term = session.term.lock();
         // Las filas que se acaban de pintar: durante un cambio de tamaño las
@@ -285,9 +312,14 @@ impl TerminalView {
             if summary {
                 below += 1;
             }
+            let context: String = texts[row.saturating_sub(2)..(row + 3).min(texts.len())]
+                .iter()
+                .map(|line| line.iter().collect::<String>())
+                .collect::<Vec<_>>()
+                .join(" ");
             markers.extend(markers_in_line(row, &chars, from_bottom).into_iter().map(|marker| {
                 let rows = free_rows(&texts, row, marker.start_col, marker.end_col);
-                (marker, rows)
+                (marker, rows, context.clone())
             }));
         }
         markers
@@ -307,7 +339,7 @@ impl TerminalView {
             usize::try_from((point.line - term.viewport_origin_for(rows)).0).ok()?
         };
         let col = point.column.0;
-        let (marker, _) = self.visible_markers().into_iter().find(|(marker, rows)| {
+        let (marker, _, context) = self.visible_markers().into_iter().find(|(marker, rows, _)| {
             (marker.row..marker.row + rows).contains(&row)
                 && (marker.start_col..marker.end_col).contains(&col)
         })?;
@@ -315,7 +347,7 @@ impl TerminalView {
         let guard = tracker.try_lock().ok()?;
         let groups: Vec<(usize, Vec<SessionImage>)> =
             guard.read_groups().rev().map(|group| (group.reads, group.images.clone())).collect();
-        let image = images_for(guard.images(), &groups, &marker.kind).into_iter().next()?;
+        let image = images_for(guard.images(), &groups, &marker.kind, &context).into_iter().next()?;
         Some((format!("inline:{}:{:?}", marker.row, marker.kind), image))
     }
 
@@ -347,8 +379,8 @@ impl TerminalView {
             guard.read_groups().rev().map(|group| (group.reads, group.images.clone())).collect();
         let mut missing = false;
         let mut found = Vec::new();
-        for (marker, rows) in markers {
-            let images = images_for(guard.images(), &groups, &marker.kind);
+        for (marker, rows, context) in markers {
+            let images = images_for(guard.images(), &groups, &marker.kind, &context);
             if images.is_empty() {
                 missing |= matches!(marker.kind, MarkerKind::Attached(_));
             } else {
@@ -650,9 +682,31 @@ mod tests {
         SessionImage {
             origin,
             label: Some(label.into()),
+            prompt: String::new(),
             media_type: "image/png".into(),
             bytes: Arc::new(label.as_bytes().to_vec()),
         }
+    }
+
+    #[test]
+    fn repeated_image_numbers_pick_the_message_shown_on_screen() {
+        // Al reanudar, Claude Code vuelve a empezar en «Image #1».
+        let sent = |prompt: &str, byte: u8| SessionImage {
+            prompt: prompt.into(),
+            bytes: Arc::new(vec![byte]),
+            ..image(ImageOrigin::Sent, "Image #1")
+        };
+        let images = vec![
+            sent("mira el logo nuevo de la web", 1),
+            sent("ahora la captura del error de compilación", 2),
+            sent("otra cosa distinta", 3),
+        ];
+        let pick = |context: &str| attached_image(&images, "Image #1", context).unwrap().bytes[0];
+        assert_eq!(pick("> mira el logo nuevo [Image #1]"), 1);
+        assert_eq!(pick("│ ahora la captura del error [Image #1] de compilación"), 2);
+        // Sin pistas en pantalla: la más reciente, como antes.
+        assert_eq!(pick("[Image #1]"), 3);
+        assert!(attached_image(&images, "Image #9", "").is_none());
     }
 
     #[test]
@@ -660,16 +714,16 @@ mod tests {
         let shot = image(ImageOrigin::Read, r"C:\proyectos\web\docs\shot.png");
         let images = vec![image(ImageOrigin::Sent, "Image #5"), shot.clone()];
         let groups = vec![(1, vec![shot.clone()]), (2, vec![])];
-        let read = images_for(&images, &groups, &MarkerKind::ReadPath("docs/shot.png".into()));
+        let read = images_for(&images, &groups, &MarkerKind::ReadPath("docs/shot.png".into()), "");
         assert_eq!(read.len(), 1);
-        assert_eq!(images_for(&images, &groups, &MarkerKind::Attached("Image #5".into())).len(), 1);
-        assert!(images_for(&images, &groups, &MarkerKind::ReadPath("hot.png".into())).is_empty());
+        assert_eq!(images_for(&images, &groups, &MarkerKind::Attached("Image #5".into()), "").len(), 1);
+        assert!(images_for(&images, &groups, &MarkerKind::ReadPath("hot.png".into()), "").is_empty());
         // Resúmenes: por orden desde abajo y solo si cuadra el número de lecturas.
         let newest = MarkerKind::ReadSummary { reads: 1, from_bottom: 0 };
-        assert_eq!(images_for(&images, &groups, &newest).len(), 1);
+        assert_eq!(images_for(&images, &groups, &newest, "").len(), 1);
         let mismatch = MarkerKind::ReadSummary { reads: 3, from_bottom: 0 };
-        assert!(images_for(&images, &groups, &mismatch).is_empty());
+        assert!(images_for(&images, &groups, &mismatch, "").is_empty());
         let beyond = MarkerKind::ReadSummary { reads: 1, from_bottom: 7 };
-        assert!(images_for(&images, &groups, &beyond).is_empty());
+        assert!(images_for(&images, &groups, &beyond, "").is_empty());
     }
 }

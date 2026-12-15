@@ -511,7 +511,7 @@ complete -c poxiterminal -n "__fish_poxiterminal_using_subcommand config; and __
 complete -c poxiterminal -n "__fish_poxiterminal_using_subcommand config; and __fish_seen_subcommand_from check" -s h -l help -d 'Print help'
 complete -c poxiterminal -n "__fish_poxiterminal_using_subcommand config; and __fish_seen_subcommand_from init" -l config-file -d 'Lua configuration path; otherwise use the platform user config directory' -r -F
 complete -c poxiterminal -n "__fish_poxiterminal_using_subcommand config; and __fish_seen_subcommand_from init" -l language -d 'Comment language for the generated template' -r -f -a "system\t''
-zh-CN\t''
+es-ES\t''
 en-US\t''"
 complete -c poxiterminal -n "__fish_poxiterminal_using_subcommand config; and __fish_seen_subcommand_from init" -l force -d 'Back up and replace an existing configuration'
 complete -c poxiterminal -n "__fish_poxiterminal_using_subcommand config; and __fish_seen_subcommand_from init" -s h -l help -d 'Print help'

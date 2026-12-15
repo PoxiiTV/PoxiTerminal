@@ -1,4 +1,7 @@
 use crate::session::Session;
+
+/// Cuánto se espera tras la muerte de un shell antes de volver a guardar la sesión.
+const EXIT_HOLD: std::time::Duration = std::time::Duration::from_secs(5);
 pub(super) use crate::session::combine_sessions;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,6 +17,9 @@ pub(super) struct SessionPersistence {
     saved: Option<Session>,
     quitting: bool,
     isolated: bool,
+    /// Hasta cuándo no se guarda nada porque un proceso de terminal acaba de morir solo (ver
+    /// [`Self::hold_after_exit`]).
+    hold_until: Option<std::time::Instant>,
 }
 
 impl Default for SessionPersistence {
@@ -23,6 +29,7 @@ impl Default for SessionPersistence {
             saved: None,
             quitting: false,
             isolated: crate::platform::elevation::requires_isolation(),
+            hold_until: None,
         }
     }
 }
@@ -33,6 +40,18 @@ impl SessionPersistence {
             .clone()
             .ok_or_else(|| std::io::Error::other("No durable workspace snapshot"))?
             .into_update_windows()
+    }
+
+    /// Un shell ha terminado por su cuenta y su pestaña se va a cerrar. Al apagar o cerrar sesión,
+    /// el sistema mata todas las consolas antes que a PoxiTerminal: cada pestaña que cae guardaría
+    /// la sesión con una menos y la última la dejaría vacía (al encender, todo perdido). Durante
+    /// unos segundos no se escribe nada; si nada más cae, el siguiente autoguardado recoge el cierre.
+    pub(super) fn hold_after_exit(&mut self) {
+        self.hold_until = Some(std::time::Instant::now() + EXIT_HOLD);
+    }
+
+    fn holding(&self) -> bool {
+        self.hold_until.is_some_and(|until| std::time::Instant::now() < until)
     }
 
     pub(super) fn cancel_quit(&mut self) {
@@ -58,6 +77,13 @@ impl SessionPersistence {
         if self.isolated {
             return Ok(());
         }
+        // Durante la espera tras la muerte de un shell solo cuenta el último snapshot sano: también
+        // al salir, porque en un apagado `current` ya ha perdido las pestañas que han caído.
+        let holding = self.holding();
+        if holding && reason != SaveReason::Quit {
+            return Ok(());
+        }
+        let current = if holding { None } else { current };
         let retry_checkpoint = reason == SaveReason::Checkpoint
             && current.as_ref().is_none_or(|session| session.tabs.is_empty());
         let candidate = if self.quitting {
@@ -193,6 +219,37 @@ mod tests {
             panic!("repeated quit must retain the frozen snapshot")
         });
         assert_eq!(state.saved.unwrap().tabs, expected.tabs);
+    }
+
+    #[test]
+    fn shells_dying_during_a_system_shutdown_do_not_erase_the_session() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("session.json");
+        let full = sample_session();
+        let mut state = ordinary_window();
+        save_to(&mut state, &path, Some(full.clone()), SaveReason::Checkpoint);
+        // Las consolas mueren una a una: cada cierre de pestaña y la ventana vacía intentan guardar.
+        state.hold_after_exit();
+        save_to(&mut state, &path, Some(Session::new(0, vec![])), SaveReason::TabsClosed);
+        save_to(&mut state, &path, Some(Session::new(0, vec![])), SaveReason::Checkpoint);
+        save_to(&mut state, &path, Some(Session::new(0, vec![])), SaveReason::WindowClose);
+        save_to(&mut state, &path, None, SaveReason::Quit);
+        let restored = crate::session::load_from(&path).unwrap();
+        assert!(crate::session::should_restore(&restored));
+        assert_eq!(restored.tabs, full.tabs);
+    }
+
+    #[test]
+    fn after_the_hold_a_lone_exit_is_saved_normally() {
+        let mut state = ordinary_window();
+        let _ = state.save_with(Some(sample_session()), SaveReason::Checkpoint, |_| Ok(()));
+        state.hold_until = Some(std::time::Instant::now() - std::time::Duration::from_secs(1));
+        let mut written = None;
+        let _ = state.save_with(Some(Session::new(0, vec![])), SaveReason::TabsClosed, |session| {
+            written = Some(session.tabs.len());
+            Ok(())
+        });
+        assert_eq!(written, Some(0));
     }
 
     #[test]

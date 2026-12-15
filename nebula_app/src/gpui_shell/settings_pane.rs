@@ -348,6 +348,10 @@ impl SettingsPane {
             self.set_follow_system_theme(value, window, cx);
             return;
         }
+        if key == "claude_statusline" {
+            let english = crate::gpui_shell::config::ui_language(cx) == crate::i18n::UiLanguage::EnUs;
+            crate::claude_statusline::sync(value, english);
+        }
         if key == "background_image_cover_chrome" {
             self.request_cover_chrome(value, window, cx);
             return;
@@ -756,6 +760,8 @@ impl SettingsPane {
             "keep_session" => flag!(keep_session),
             "restore_session" => flag!(restore_session),
             "resume_ai" => flag!(resume_ai),
+            "sleep_idle_ai" => flag!(sleep_idle_ai),
+            "claude_statusline" => flag!(claude_statusline),
             "tray" => flag!(tray),
             "panel_resize" => flag!(panel_resize),
             "background_image_cover_chrome" => flag!(background_image_cover_chrome),
@@ -1281,6 +1287,20 @@ impl SettingsPane {
                 language.pick("恢复时接续 AI 对话", "Resume AI conversations"),
                 help("resume_ai", language),
                 self.runtime.resume_ai,
+                cx,
+            ))
+            .child(self.switch_row(
+                "sleep_idle_ai",
+                language.pick("休眠闲置的 Claude 会话", "Put idle Claude sessions to sleep"),
+                help("sleep_idle_ai", language),
+                self.runtime.sleep_idle_ai,
+                cx,
+            ))
+            .child(self.switch_row(
+                "claude_statusline",
+                language.pick("Claude 状态栏显示模型和额度", "Model and quota in Claude's status line"),
+                help("claude_statusline", language),
+                self.runtime.claude_statusline,
                 cx,
             ))
             .when(caps.system_tray, |group| {

@@ -42,6 +42,8 @@ pub(super) struct TabPresentation {
     /// 本 tab 的分屏数（Terminal tab 才 > 0）。`> 1` 时行首图标换成 2×2 分屏
     /// 标记、行尾挂一枚数量胶囊；见 [`pane_header::split_badge`]。
     pub(super) pane_count: usize,
+    /// Alguna IA de la pestaña está dormida (ver `terminal/view/sleep.rs`).
+    pub(super) asleep: bool,
 }
 
 impl NebulaWorkspace {
@@ -121,7 +123,16 @@ impl NebulaWorkspace {
         // 的 shell，只贴其中一个（聚焦那个）是误导；数量胶囊「这是一组」才是
         // 此时该占这个槽位的信息。顺带把 28px 让回标题——顶栏挤到 120px 时，
         // 图标+胶囊+短标三样一起上，标题只剩两三个字符。
-        let shell_tag = (is_terminal && activity == SidebarActivity::Idle && pane_count <= 1)
+        let asleep = match &self.tabs[ix] {
+            WorkspaceTab::Terminal { panes, .. } => {
+                panes.iter().any(|pane| pane.view.read(cx).is_asleep())
+            },
+            _ => false,
+        };
+        let shell_tag = (is_terminal
+            && activity == SidebarActivity::Idle
+            && pane_count <= 1
+            && !asleep)
             .then_some(meta.shell_tag.clone())
             .flatten()
             .filter(|tag| !tag.is_empty());
@@ -144,6 +155,7 @@ impl NebulaWorkspace {
             color: meta.color,
             renaming,
             pane_count,
+            asleep,
         }
     }
 }

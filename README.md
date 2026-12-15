@@ -4,7 +4,7 @@
 
 <br />
 
-![Versión](https://img.shields.io/badge/versión-0.4.1-4fd1ff?style=flat-square)
+![Versión](https://img.shields.io/badge/versión-0.5.0-4fd1ff?style=flat-square)
 ![Plataforma](https://img.shields.io/badge/Windows%2010%20%7C%2011%20·%20macOS%2014+-a06bff?style=flat-square)
 ![Instalador](https://img.shields.io/badge/instalador-32%20MB-34e0a1?style=flat-square)
 ![Idioma](https://img.shields.io/badge/idioma-castellano-ffb454?style=flat-square)
@@ -40,9 +40,9 @@ Busca la última versión en **[Releases](../../releases/latest)**:
 
 | Archivo | Para qué |
 |---|---|
-| `PoxiTerminal-v0.4.1-windows-x64-setup.exe` | **Instalador.** Accesos directos, «Abrir en PoxiTerminal» en el menú contextual y actualizaciones automáticas |
-| `PoxiTerminal-v0.4.1-windows-x64.zip` | **Portable.** Descomprime y ejecuta `poxiterminal.exe` |
-| `PoxiTerminal-v0.4.1-macos-arm64.dmg` | **Mac con Apple Silicon** (M1 o posterior, macOS 14+). Abre el `.dmg` y arrastra PoxiTerminal a **Aplicaciones** |
+| `PoxiTerminal-v0.5.0-windows-x64-setup.exe` | **Instalador.** Accesos directos, «Abrir en PoxiTerminal» en el menú contextual y actualizaciones automáticas |
+| `PoxiTerminal-v0.5.0-windows-x64.zip` | **Portable.** Descomprime y ejecuta `poxiterminal.exe` |
+| `PoxiTerminal-v0.5.0-macos-arm64.dmg` | **Mac con Apple Silicon** (M1 o posterior, macOS 14+). Abre el `.dmg` y arrastra PoxiTerminal a **Aplicaciones** |
 
 > 🍎 **En Mac:** como la app aún no está firmada por Apple, macOS la bloquea la primera vez.
 > Ábrela, cierra el aviso y ve a **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente**.
@@ -59,7 +59,9 @@ Busca la última versión en **[Releases](../../releases/latest)**:
 | | |
 |---|---|
 | 🧠 **Centro de control de IA** | Una tarjeta por agente (Claude Code, Codex…): si trabaja o te espera, carpeta y rama, % de contexto, tokens, coste estimado e imágenes de la sesión. `Ctrl` + `Shift` + `A` |
-| 🤝 **Pool: repartir Claude entre dos** | *Avanzado y opcional, para compartir una suscripción de Claude entre dos personas.* Necesita un servidor propio compatible (Fifty, no incluido); sin él no hace nada, así que puedes ignorarlo. Si lo activas con `poxiterminal pool setup`, mide quién gasta cuánta cuota con el % real de Claude Code y solo envía contadores, nunca prompts ni código |
+| 💤 **Sesiones de Claude que duermen** | Las pestañas de Claude que no estás viendo y llevan 5 min paradas se congelan y dejan de gastar RAM (~240 MB cada una); tras 1 h se cierran del todo. Al entrar en la pestaña o pulsar una tecla vuelven tal cual, o con `claude --resume` |
+| 📊 **Modelo y cuota en Claude Code** | Debajo de cada conversación: modelo, esfuerzo, ultracode y el % gastado de 5 h y semanal con el día y la hora en que se reinicia. Tu línea de estado anterior se conserva |
+| ♻️ **Sesión intacta al apagar** | Al volver a abrir PoxiTerminal (también tras apagar el PC) recuperas las pestañas, la posición de la ventana y cada conversación de Claude |
 | 🧾 **¿Qué ha tocado la IA?** | Al terminar cada turno, «Ver cambios» te enseña solo lo que la IA cambió en esa respuesta, archivo por archivo, y puedes descartar lo que no quieras |
 | 🖼️ **Imágenes de la IA** | Las imágenes que le mandas (`[Image #3]`) y las que lee Claude (`Read 2 files`) se ven en miniatura dentro del terminal, sin tapar nada; pasa el ratón por encima para verlas a ventana completa |
 | 🔍 **Buscar en el historial** | `Ctrl` + `F` con contador, resaltado y salto entre coincidencias |
@@ -167,7 +169,9 @@ Spanish (English remains available in the settings).
 
 - ⚡ Native GPU rendering, tabs, split panes, themes and backgrounds.
 - 🧠 AI control center: one card per agent with live state, branch, context %, tokens, estimated cost and session images.
-- 🤝 Pool (advanced, optional): for two people sharing one Claude subscription. It needs your own compatible server (Fifty, not included) and does nothing without it, so you can ignore it. If enabled with `poxiterminal pool setup`, it measures who uses how much quota from the real % Claude Code shows and only sends counters, never prompts or code.
+- 💤 Sleeping Claude sessions: background Claude tabs idle for 5 minutes are frozen and stop using RAM (~240 MB each); after 1 hour they are closed. Opening the tab or pressing a key brings them back as they were, or with `claude --resume`.
+- 📊 Model and quota in Claude Code: model, effort, ultracode and the 5-hour and weekly usage with the day and time each one resets. Your previous status line is kept.
+- ♻️ Session kept across shutdowns: tabs, window position and every Claude conversation come back, even after turning the PC off.
 - 🧾 "What did the AI change?": per-turn diff viewer with per-file discard.
 - 🖼️ Images you send and images the AI reads show as thumbnails inside the terminal; hover to see them filling the whole window.
 - 🔍 Scrollback search (`Ctrl+F`) and SSH tunnels (local and SOCKS).

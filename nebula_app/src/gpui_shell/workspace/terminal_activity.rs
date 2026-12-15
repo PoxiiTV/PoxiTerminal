@@ -44,6 +44,7 @@ impl NebulaWorkspace {
             },
             TerminalViewEvent::Exited => {
                 if let Some((tab_ix, pane_id)) = self.locate_pane(view.entity_id()) {
+                    windowing::hold_session_after_exit(cx);
                     self.runtime_hub.record_pane_exited(self.runtime_window_id, pane_id);
                     self.close_pane(tab_ix, pane_id, window, cx);
                 }

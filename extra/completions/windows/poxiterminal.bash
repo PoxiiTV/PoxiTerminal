@@ -1123,7 +1123,7 @@ _poxiterminal() {
                     return 0
                     ;;
                 --language)
-                    COMPREPLY=($(compgen -W "system zh-CN en-US" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "system es-ES en-US" -- "${cur}"))
                     return 0
                     ;;
                 *)

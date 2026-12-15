@@ -6,11 +6,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const CHINESE_TEMPLATE: &str = include_str!("templates/pebrel.zh-CN.lua");
 pub const ENGLISH_TEMPLATE: &str = include_str!("templates/pebrel.en-US.lua");
+pub const SPANISH_TEMPLATE: &str = include_str!("templates/pebrel.es-ES.lua");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TemplateLanguage {
     ZhCn,
     EnUs,
+    EsEs,
 }
 
 impl TemplateLanguage {
@@ -18,6 +20,7 @@ impl TemplateLanguage {
         match self {
             Self::ZhCn => CHINESE_TEMPLATE,
             Self::EnUs => ENGLISH_TEMPLATE,
+            Self::EsEs => SPANISH_TEMPLATE,
         }
     }
 }
@@ -71,6 +74,7 @@ pub fn resolve_template_language(
     let language = preference.resolved();
     Ok(match language {
         crate::i18n::UiLanguage::ZhCn | crate::i18n::UiLanguage::ZhTw => TemplateLanguage::ZhCn,
+        crate::i18n::UiLanguage::EsEs => TemplateLanguage::EsEs,
         _ => TemplateLanguage::EnUs,
     })
 }
@@ -167,8 +171,13 @@ mod tests {
     #[test]
     fn localized_templates_have_equivalent_valid_lua() {
         assert_eq!(active_lines(CHINESE_TEMPLATE), active_lines(ENGLISH_TEMPLATE));
+        assert_eq!(active_lines(SPANISH_TEMPLATE), active_lines(ENGLISH_TEMPLATE));
         let temp = tempfile::tempdir().unwrap();
-        for (name, contents) in [("zh.lua", CHINESE_TEMPLATE), ("en.lua", ENGLISH_TEMPLATE)] {
+        for (name, contents) in [
+            ("zh.lua", CHINESE_TEMPLATE),
+            ("en.lua", ENGLISH_TEMPLATE),
+            ("es.lua", SPANISH_TEMPLATE),
+        ] {
             let path = temp.path().join(name);
             fs::write(&path, contents).unwrap();
             crate::config::lua::load_lua_file(&path, ReloadSignal::default()).unwrap();
@@ -185,9 +194,14 @@ mod tests {
             resolve_template_language(Some("en-US"), None).unwrap(),
             TemplateLanguage::EnUs
         );
+        // PoxiTerminal: «system» es castellano.
         assert_eq!(
             resolve_template_language(Some("system"), None).unwrap(),
-            TemplateLanguage::EnUs
+            TemplateLanguage::EsEs
+        );
+        assert_eq!(
+            resolve_template_language(Some("es-ES"), None).unwrap(),
+            TemplateLanguage::EsEs
         );
     }
 
